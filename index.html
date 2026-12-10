@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>法規查詢運用台 · Law Finder</title>
+<meta name="description" content="以法務部全國法規資料庫開放資料製作的法規查詢、閱讀、收藏、比較、統計與法規關聯圖工具。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1e2829; --side:#222d2e; --panel:#263233; --card:#2c393a; --deep:#151c1d; --line:#344243;
+  --text:#e4ebe8; --muted:#8c9d99; --dim:#64746f; --accent:#e6bc68; --accent2:#5fb3a6; --hl:#ff9d5c;
+  --shadow:8px 8px 18px rgba(0,0,0,.35),-4px -4px 12px rgba(255,255,255,.025);
+  --inset:inset 3px 3px 8px rgba(0,0,0,.35),inset -2px -2px 6px rgba(255,255,255,.03);
+  --serif:"Noto Serif TC","Source Han Serif TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+}
+[data-theme="paper"]{
+  --bg:#f1ede4; --side:#e9e3d6; --panel:#f7f4ec; --card:#fffdf8; --deep:#fbf9f3; --line:#ddd5c4;
+  --text:#2b2a26; --muted:#6d685c; --dim:#9a9384; --accent:#a8741a; --accent2:#2f7d70; --hl:#c4500f;
+  --shadow:6px 6px 14px rgba(120,100,60,.16),-4px -4px 10px rgba(255,255,255,.7);
+  --inset:inset 2px 2px 6px rgba(120,100,60,.15),inset -2px -2px 6px rgba(255,255,255,.8);
+}
+[data-theme="navy"]{
+  --bg:#1a2030; --side:#1d2436; --panel:#222a3d; --card:#283148; --deep:#121726; --line:#323c56;
+  --text:#e3e8f3; --muted:#8e98b0; --dim:#626c85; --accent:#f0c06a; --accent2:#7aa7e8; --hl:#ff9b6b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent2)}
+.app{display:grid;grid-template-columns:290px 1fr;min-height:100vh}
+/* ---------- sidebar ---------- */
+.side{background:var(--side);margin:16px 0 16px 16px;border-radius:26px;box-shadow:var(--shadow);padding:30px 18px 18px;display:flex;flex-direction:column;position:sticky;top:16px;height:calc(100vh - 32px);overflow:auto}
+.brand{text-align:center;margin-bottom:26px}
+.brand h1{font-family:var(--serif);font-weight:800;color:var(--accent);font-size:34px;letter-spacing:.12em;margin:0}
+.brand small{display:block;color:var(--muted);letter-spacing:.25em;font-size:12px;margin-top:4px}
+.nav{display:flex;flex-direction:column;gap:6px}
+.nav button,.side .act{display:flex;align-items:center;gap:14px;background:none;border:0;border-radius:16px;padding:11px 18px;cursor:pointer;text-align:left;font-size:16px;font-weight:600;color:var(--text)}
+.nav button:hover,.side .act:hover{background:rgba(255,255,255,.04)}
+.nav button.on{background:var(--deep);box-shadow:var(--inset)}
+.nav .ic{width:20px;text-align:center;color:var(--muted);font-size:15px}
+.badge{margin-left:auto;background:var(--accent2);color:#10201d;border-radius:10px;font-size:12px;padding:0 9px;font-family:ui-monospace,monospace}
+.side .load{margin:16px 0 8px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:16px;background:none;border:0;cursor:pointer;padding:6px 14px}
+.side .load span.plus{width:36px;height:36px;border-radius:50%;background:var(--accent2);color:#10201d;display:grid;place-items:center;font-size:24px;box-shadow:var(--shadow)}
+.meta{font-size:13px;color:var(--muted);padding:4px 18px 12px;line-height:1.8}
+.meta b{color:var(--accent);font-weight:600}
+.side .spacer{flex:1}
+/* ---------- main ---------- */
+.main{padding:26px 30px 40px;min-width:0}
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.top h2{font-family:var(--serif);font-size:32px;margin:0;letter-spacing:.06em}
+.pill{display:flex;align-items:center;gap:14px;background:var(--deep);border-radius:24px;padding:8px 10px 8px 18px;box-shadow:var(--inset);color:var(--text);font-size:14px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#5cd07a;box-shadow:0 0 8px #5cd07a}
+.pill .date{background:var(--card);border-radius:16px;padding:2px 14px;font-family:ui-monospace,monospace;color:var(--muted)}
+.top .round{margin-left:auto;display:flex;gap:14px}
+.round button{width:56px;height:56px;border-radius:50%;border:0;background:var(--accent2);color:#fff;font-weight:800;font-size:18px;cursor:pointer;box-shadow:var(--shadow)}
+.view{display:none}.view.on{display:block}
+.vh{margin:4px 0 16px}
+.vh h3{font-family:var(--serif);font-size:23px;margin:0 0 4px}
+.vh p{margin:0;color:var(--muted);font-size:14px}
+.box{background:var(--panel);border-radius:22px;box-shadow:var(--shadow);padding:18px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.inp{background:var(--deep);border:0;border-radius:16px;padding:12px 18px;box-shadow:var(--inset);outline:none;min-width:0}
+.inp:focus{outline:2px solid color-mix(in srgb,var(--accent2) 60%,transparent)}
+select.inp{padding-right:30px;cursor:pointer}
+.btn{background:var(--card);border:0;border-radius:14px;padding:9px 16px;cursor:pointer;box-shadow:var(--shadow);font-weight:600;white-space:nowrap}
+.btn:hover{filter:brightness(1.12)}
+.btn.gold{background:var(--accent);color:#2a1d05}
+.btn.teal{background:var(--accent2);color:#0f201d}
+.btn.sm{padding:5px 12px;font-size:13px;border-radius:11px}
+label.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;cursor:pointer}
+.muted{color:var(--muted)}.dim{color:var(--dim)}
+.hint{color:var(--muted);font-size:13px}
+/* ---------- article cards ---------- */
+.list{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.art{background:var(--deep);border-radius:18px;padding:16px 18px;box-shadow:var(--inset)}
+.art .ah{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.art .ln{color:var(--accent2);font-weight:700;cursor:pointer}
+.art .ln b{color:var(--accent)}
+.art .tools{margin-left:auto;display:flex;gap:6px}
+.art .tools button{width:34px;height:30px;border-radius:9px;border:0;background:var(--card);cursor:pointer;color:var(--muted)}
+.art .tools button.on{color:var(--accent)}
+.art .tools button:hover{color:var(--text)}
+.art .ac{white-space:pre-wrap;font-size:15.5px;line-height:1.9}
+mark{background:none;color:var(--hl);font-weight:700}
+.chap{font-family:var(--serif);color:var(--accent);font-size:17px;margin:18px 0 2px;padding-left:6px;border-left:3px solid var(--accent)}
+.lawchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{background:var(--card);border-radius:12px;padding:4px 12px;cursor:pointer;font-size:14px;border:0;box-shadow:var(--shadow)}
+.chip:hover{color:var(--accent)}
+.chip .dim{font-size:12px;margin-left:4px}
+.more{display:block;margin:16px auto 0}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+/* ---------- read view ---------- */
+.readgrid{display:grid;grid-template-columns:260px 1fr;gap:18px;margin-top:16px;align-items:start}
+.toc{position:sticky;top:16px;max-height:calc(100vh - 40px);overflow:auto;font-size:14px}
+.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:8px}
+.toc a:hover{background:var(--deep);color:var(--text)}
+.lawhead h4{font-family:var(--serif);font-size:26px;margin:0 0 4px;color:var(--accent)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:14px;color:var(--muted)}
+.kv b{color:var(--text);font-weight:500}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accent2)}
+pre.hist{white-space:pre-wrap;font-family:inherit;font-size:13px;color:var(--muted);background:var(--deep);padding:12px;border-radius:12px;max-height:300px;overflow:auto}
+.flash{animation:fl 1.6s}
+@keyframes fl{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:var(--inset)}}
+/* ---------- compare ---------- */
+.cmpgrid{display:grid;gap:14px;margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+del{background:rgba(255,90,90,.18);color:#ff9c9c;text-decoration:line-through}
+ins{background:rgba(90,220,140,.18);color:#8ff0b3;text-decoration:none}
+[data-theme="paper"] del{color:#b42318}[data-theme="paper"] ins{color:#127a3e}
+/* ---------- stats ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.kpi{background:var(--deep);border-radius:18px;padding:14px 18px;box-shadow:var(--inset)}
+.kpi .v{font-size:28px;font-weight:800;color:var(--accent);font-family:ui-monospace,monospace}
+.kpi .k{color:var(--muted);font-size:13px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;margin-top:18px}
+.chart h5{margin:0 0 10px;font-size:16px}
+.bar{display:grid;grid-template-columns:150px 1fr 48px;align-items:center;gap:8px;font-size:13px;margin:5px 0;cursor:pointer}
+.bar .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.bar .trk{background:var(--deep);border-radius:6px;height:14px;overflow:hidden}
+.bar .fil{height:100%;background:var(--accent2);border-radius:6px}
+.bar .num{font-family:ui-monospace,monospace;text-align:right}
+.bar:hover .lbl{color:var(--text)}
+.cols{display:flex;align-items:flex-end;gap:3px;height:180px;padding-top:10px}
+.cols div{flex:1;background:var(--accent);border-radius:4px 4px 0 0;min-height:1px;position:relative}
+.cols div:hover{background:var(--hl)}
+.colx{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+/* ---------- graph ---------- */
+.gwrap{display:grid;grid-template-columns:1fr 330px;gap:18px;margin-top:16px}
+.gtool{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted);margin:4px 2px 12px}
+.legend span{display:inline-flex;align-items:center;gap:6px;cursor:default}
+.legend i{width:11px;height:11px;border-radius:50%;display:inline-block}
+#gsvg{width:100%;height:620px;background:var(--deep);border-radius:22px;box-shadow:var(--inset);display:block;cursor:grab;touch-action:none}
+#gsvg.drag{cursor:grabbing}
+#gsvg text{fill:var(--text);font-size:13px;paint-order:stroke;stroke:var(--deep);stroke-width:4px;pointer-events:none}
+#gsvg .node{cursor:pointer}
+#gsvg .node.d2 text{display:none}#gsvg.zin .node.d2 text,#gsvg .node.d2:hover text,#gsvg .node.d2.sel text{display:block}
+#gsvg .node circle{stroke:var(--deep);stroke-width:2}
+#gsvg .node.sel circle.c{stroke:#fff;stroke-width:3}
+#gsvg line{stroke:var(--dim);stroke-opacity:.75}
+#gsvg line.hot{stroke:var(--accent2);stroke-opacity:1}
+.gside{display:flex;flex-direction:column;gap:16px}
+.cloud{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.cloud span{cursor:pointer;color:var(--accent2);line-height:1.4}
+.cloud span:hover{color:var(--accent)}
+/* floating panel */
+.fpanel{position:fixed;top:110px;right:40px;width:640px;height:640px;min-width:340px;min-height:260px;max-width:96vw;max-height:88vh;background:var(--panel);border-radius:22px;box-shadow:0 18px 60px rgba(0,0,0,.5);display:none;flex-direction:column;resize:both;overflow:hidden;z-index:50;border:1px solid var(--line)}
+.fpanel.on{display:flex}
+.fpanel.dock{top:16px!important;right:16px!important;left:auto!important;height:calc(100vh - 32px)!important;resize:horizontal}
+.fph{padding:16px 18px 10px;cursor:move;user-select:none;border-bottom:1px solid var(--line)}
+.fph .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fph h4{margin:0;font-family:var(--serif);color:var(--accent);font-size:22px;margin-right:auto}
+.fph p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.fpb{overflow:auto;padding:14px 18px 18px;flex:1}
+.sec{background:var(--deep);border-radius:18px;padding:4px 16px 12px;margin-bottom:14px}
+.sec h5{display:flex;justify-content:space-between;font-size:16px;margin:12px 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sec h5 small{color:var(--muted);font-weight:400}
+.sec .art{box-shadow:none;padding:10px 0;border-radius:0;border-bottom:1px solid var(--line)}
+.sec .art:last-child{border-bottom:0}
+/* AI */
+.ans{margin-top:16px}
+textarea.inp{width:100%;min-height:90px;resize:vertical}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--accent);color:#231a06;padding:8px 18px;border-radius:14px;font-weight:700;z-index:99;display:none}
+.loading{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:100;text-align:center}
+.loading .spin{width:46px;height:46px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 14px}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{color:var(--dim);font-size:12px;margin-top:30px}
+@media (max-width:1100px){.gwrap{grid-template-columns:1fr}.readgrid{grid-template-columns:1fr}.toc{position:static;max-height:220px}}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;margin:10px;padding:16px}
+  .nav{flex-direction:row;flex-wrap:wrap}.nav button{padding:8px 12px;font-size:14px}
+  .brand{margin-bottom:10px}.meta{display:none}
+  .main{padding:10px 12px 30px}.top h2{font-size:24px}
+  .fpanel{left:2vw!important;right:2vw!important;width:96vw;top:60px!important}
+  .bar{grid-template-columns:100px 1fr 40px}
+}
+</style>
+</head>
+<body>
+<div class="loading" id="loading"><div><div class="spin"></div><div id="loadmsg">正在載入全國法規資料…</div><div class="hint">約 5.5 MB，第一次開啟需要幾秒鐘</div></div></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><h1>法規查詢</h1><small>運用台 · LAW FINDER</small></div>
+    <nav class="nav" id="nav">
+      <button data-v="search" class="on"><span class="ic">⌕</span>法規查詢</button>
+      <button data-v="read"><span class="ic">▤</span>法規閱讀</button>
+      <button data-v="favs"><span class="ic">☆</span>條文收藏<span class="badge" id="favN">0</span></button>
+      <button data-v="cmp"><span class="ic">⇄</span>條文比較<span class="badge" id="cmpN">0</span></button>
+      <button data-v="stats"><span class="ic">▥</span>資料統計</button>
+      <button data-v="graph"><span class="ic">◉</span>法規關聯圖</button>
+      <button data-v="ai"><span class="ic">✦</span>AI 法規助理</button>
+      <button data-v="official"><span class="ic">↗</span>官網查法規</button>
+    </nav>
+    <button class="load" id="loadBtn" title="載入自行下載的 ChLaw.json"><span class="plus">+</span>載入法規資料</button>
+    <input type="file" id="fileIn" accept=".json,.gz" hidden>
+    <div class="meta" id="meta"></div>
+    <div class="spacer"></div>
+    <button class="act" id="themeBtn"><span class="ic">◐</span>切換配色</button>
+    <button class="act" id="clearBtn"><span class="ic">✕</span>清除條件</button>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <h2>法規查詢運用</h2>
+      <div class="pill"><span class="dot"></span><span id="pillTxt">載入中…</span><span class="date" id="pillDate">—</span></div>
+      <div class="round"><button id="themeBtn2" title="切換配色">◐</button><button id="aiBtn" title="AI 法規助理">AI</button></div>
+    </div>
+
+    <!-- 法規查詢 -->
+    <section class="view on" id="v-search">
+      <div class="vh"><h3>法規查詢</h3><p>輸入關鍵字（空白分隔＝同時包含），可搜尋法規名稱與條文內容。</p></div>
+      <div class="box">
+        <div class="row">
+          <input class="inp" id="q" placeholder="例如：性騷擾 申訴、育嬰留職停薪、酒駕" style="flex:1 1 320px">
+          <select class="inp" id="qScope"><option value="all">名稱＋條文</option><option value="name">只搜法規名稱</option><option value="art">只搜條文</option></select>
+          <select class="inp" id="qAgency"><option value="">全部主管機關</option></select>
+          <label class="chk"><input type="checkbox" id="qAb">含已廢止</label>
+          <button class="btn gold" id="qGo">查詢</button>
+        </div>
+      </div>
+      <div id="sOut"></div>
+    </section>
+
+    <!-- 法規閱讀 -->
+    <section class="view" id="v-read">
+      <div class="vh"><h3>法規閱讀</h3><p>選擇一部法規閱讀全文，左側目錄可跳到章節。</p></div>
+      <div class="box row">
+        <input class="inp" id="rLaw" list="lawList" placeholder="輸入法規名稱，例如：民法" style="flex:1 1 300px">
+        <datalist id="lawList"></datalist>
+        <input class="inp" id="rFind" placeholder="本法內搜尋" style="flex:0 1 200px">
+        <input class="inp" id="rNo" placeholder="跳到第幾條" style="width:130px">
+        <button class="btn gold" id="rGo">開啟</button>
+      </div>
+      <div id="rOut"><div class="empty">尚未選擇法規</div></div>
+    </section>
+
+    <!-- 條文收藏 -->
+    <section class="view" id="v-favs">
+      <div class="vh"><h3>條文收藏</h3><p>按條文右上角的 ☆ 收藏，資料存在這台電腦的瀏覽器裡。</p></div>
+      <div class="row"><button class="btn sm" id="favCopy">複製全部條文</button><button class="btn sm" id="favClear">清空收藏</button></div>
+      <div class="list" id="favOut"></div>
+    </section>
+
+    <!-- 條文比較 -->
+    <section class="view" id="v-cmp">
+      <div class="vh"><h3>條文比較</h3><p>按條文的 ▣ 加入比較（最多 4 條）。剛好 2 條時，會標出逐字差異。</p></div>
+      <div class="row"><button class="btn sm" id="cmpClear">清空比較</button><label class="chk"><input type="checkbox" id="cmpDiff" checked>顯示差異</label></div>
+      <div class="cmpgrid" id="cmpOut"></div>
+    </section>
+
+    <!-- 資料統計 -->
+    <section class="view" id="v-stats">
+      <div class="vh"><h3>資料統計</h3><p>依目前載入的資料即時計算；點長條可查看該類法規。</p></div>
+      <div id="stOut"></div>
+    </section>
+
+    <!-- 法規關聯圖 -->
+    <section class="view" id="v-graph">
+      <div class="vh"><h3>法規關聯圖</h3><p>掃描條文中提及的其他法規名稱，畫出「引用 → 被引用」網絡。滾輪縮放、拖曳平移／移動節點，點節點看關係條文，雙擊節點改以它為中心。</p></div>
+      <div class="box row">
+        <input class="inp" id="gLaw" list="lawList" placeholder="中心法規，例如：性別平等工作法" style="flex:1 1 300px">
+        <select class="inp" id="gDir"><option value="both">雙向（引用＋被引用）</option><option value="out">只看它引用誰</option><option value="in">只看誰引用它</option></select>
+        <select class="inp" id="gDepth"><option value="1">一層</option><option value="2">兩層</option></select>
+        <button class="btn gold" id="gGo">畫圖</button>
+      </div>
+      <div class="gwrap">
+        <div class="box">
+          <div class="gtool">
+            <span class="muted">群組</span>
+            <select class="inp" id="gGroup" style="padding:8px 30px 8px 14px"><option value="agency">主管機關</option><option value="level">法規位階</option><option value="cat">法規類別</option></select>
+            <span class="muted" style="margin-left:auto" id="gCount">—</span>
+            <button class="btn sm" id="gIn">＋</button><button class="btn sm" id="gOut">－</button><button class="btn sm" id="gFit">置中</button>
+          </div>
+          <div class="legend" id="gLegend"></div>
+          <svg id="gsvg"><defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--dim)"/></marker>
+            <marker id="arrh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--accent2)"/></marker>
+          </defs><g id="gview"><g id="gedges"></g><g id="gnodes"></g></g></svg>
+        </div>
+        <div class="gside">
+          <div class="box" id="gInfo"></div>
+          <div class="box"><h5 style="margin:0 0 10px;font-size:16px">特徵關鍵詞 <span class="hint">TF-IDF，點詞可查</span></h5><div class="cloud" id="gCloud"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI 法規助理 -->
+    <section class="view" id="v-ai">
+      <div class="vh"><h3>AI 法規助理</h3><p>用白話描述你的問題，系統先在全部條文中找出最相關的條文（在你的瀏覽器裡計算，不會上傳）；再一鍵複製「問題＋條文」提示詞，貼到 Claude 等 AI 請它依條文解釋。</p></div>
+      <div class="box">
+        <textarea class="inp" id="aiQ" placeholder="例如：公司可以因為員工懷孕就調降薪水嗎？"></textarea>
+        <div class="row" style="margin-top:10px">
+          <label class="chk">限定法規 <input class="inp" id="aiLaw" list="lawList" placeholder="不限" style="padding:6px 12px;width:220px"></label>
+          <button class="btn gold" id="aiGo" style="margin-left:auto">找相關條文</button>
+          <button class="btn teal" id="aiCopy">複製 AI 提示詞</button>
+        </div>
+        <div class="hint" id="aiCtx" style="margin-top:8px"></div>
+      </div>
+      <div class="ans" id="aiOut"></div>
+    </section>
+
+    <!-- 官網查法規 -->
+    <section class="view" id="v-official">
+      <div class="vh"><h3>官網查法規</h3><p>本站資料取自法務部「全國法規資料庫」開放資料，正式條文與最新修正請以官網為準。</p></div>
+      <div class="box" id="offOut"></div>
+    </section>
+
+    <footer>資料來源：法務部全國法規資料庫開放資料（政府資料開放授權條款）。本工具僅供查詢參考，不構成法律意見。</footer>
+  </main>
+</div>
+
+<div class="fpanel" id="fp">
+  <div class="fph" id="fpHead">
+    <div class="t"><h4 id="fpTitle"></h4>
+      <button class="btn sm" id="fpDock">⇥ 停靠</button>
+      <button class="btn sm" id="fpRead">閱讀全文</button>
+      <button class="btn sm gold" id="fpClose">✕ 返回關聯圖</button></div>
+    <p id="fpSub"></p>
+  </div>
+  <div class="fpb" id="fpBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => n.toLocaleString('en-US');
+const LS = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem('lawfinder.'+k))??d}catch(e){return d}}, set:(k,v)=>localStorage.setItem('lawfinder.'+k,JSON.stringify(v))};
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)}
+
+let D = null;            // {upd, laws, refs, kw}
+let byName = new Map();  // 法規名稱 → index
+let outR = [], inR = []; // outR[i]: Map(j → [article idx]) ; inR[j]: Map(i → [article idx])
+let favs = LS.get('favs', []), cmps = LS.get('cmps', []);
+
+/* ================= 資料載入與前處理 ================= */
+async function gunzip(buf){
+  const u = new Uint8Array(buf);
+  if (!(u[0] === 0x1f && u[1] === 0x8b)) return new TextDecoder().decode(u);
+  const ds = new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')));
+  return await ds.text();
+}
+async function loadDefault(){
+  const r = await fetch('laws.json.gz');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  setData(JSON.parse(await gunzip(await r.arrayBuffer())));
+}
+const isAb = l => !!(l.ab || (l.c || '').startsWith('廢止法規'));
+function agencyOf(l){const p=(l.c||'').split('＞').filter(x=>x!=='廢止法規');if(!p.length)return '其他';let g=p[0]==='行政'?(p[1]||'行政院'):p[0];if(g==='院本部')g='行政院';if(g.startsWith('國民大會'))g='國民大會';return g}
+function groupOf(i, mode){const l=D.laws[i];if(mode==='level')return isAb(l)?'已廢止':l.lv;if(mode==='cat'){const p=l.c.split('＞');return p[p.length-1]}return agencyOf(l)}
+function setData(d){
+  D = d; byName = new Map();
+  D.laws.forEach((l, i) => { l.i = i; l.g = agencyOf(l); l.nA = l.a.filter(a => a[0] === 'A').length; byName.set(l.n, i); });
+  outR = D.laws.map(() => new Map()); inR = D.laws.map(() => new Map());
+  for (const [f, ai, t] of D.refs) {
+    if (!outR[f].has(t)) outR[f].set(t, []); outR[f].get(t).push(ai);
+    if (!inR[t].has(f)) inR[t].set(f, []); inR[t].get(f).push(ai);
+  }
+  const nA = D.laws.reduce((s, l) => s + l.nA, 0);
+  $('#pillTxt').textContent = `已載入法規 ${fmt(D.laws.length)} 部 · 條文 ${fmt(nA)} 條`;
+  $('#pillDate').textContent = D.upd || '—';
+  $('#meta').innerHTML = `資料：<b>${esc(D.file || 'ChLaw.json')}</b><br>法規 <b>${fmt(D.laws.length)}</b> 部 · 條文 <b>${fmt(nA)}</b> 條<br>更新：${esc(D.upd || '—')}`;
+  $('#lawList').innerHTML = D.laws.filter(l => !isAb(l)).map(l => `<option value="${esc(l.n)}">`).join('');
+  const ag = {}; D.laws.forEach(l => ag[l.g] = (ag[l.g] || 0) + 1);
+  $('#qAgency').innerHTML = '<option value="">全部主管機關</option>' + Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([g,n]) => `<option value="${esc(g)}">${esc(g)}（${n}）</option>`).join('');
+  statsDone = false; refreshBadges();
+}
+
+// 使用者自行載入官方 ChLaw.json（或本站的 laws.json.gz）時，在瀏覽器裡重算引用關係與關鍵詞
+function buildFromRaw(raw){
+  const clean = s => (s || '').replace(/\r/g, '').replace(/[ \t　]+$/gm, '');
+  const laws = raw.Laws.map(l => ({ n:l.LawName, lv:l.LawLevel, c:l.LawCategory, m:l.LawModifiedDate, e:l.LawEffectiveDate, u:l.LawURL, en:l.EngLawName||'', ab:l.LawAbandonNote||'', h:clean(l.LawHistories), f:clean(l.LawForeword),
+    a:(l.LawArticles||[]).map(a => [a.ArticleType, (a.ArticleNo||'').replace(/\s+/g,''), a.ArticleType==='C' ? a.ArticleContent.trim() : clean(a.ArticleContent)]) }));
+  const nameIdx = new Map();
+  laws.forEach((l,i) => { if (!isAb(l)) nameIdx.set(l.n, i) }); laws.forEach((l,i) => { if (!nameIdx.has(l.n)) nameIdx.set(l.n, i) });
+  const ends = new Set([...nameIdx.keys()].map(n => n[n.length-1])); let maxLen = 0; for (const n of nameIdx.keys()) maxLen = Math.max(maxLen, n.length);
+  const refs = [];
+  laws.forEach((l, li) => l.a.forEach((a, ai) => { if (a[0] !== 'A') return; const t = a[2], found = new Set();
+    for (let e = 1; e < t.length; e++) { if (!ends.has(t[e])) continue;
+      for (let len = Math.min(maxLen, e + 1); len >= 3; len--) { const j = nameIdx.get(t.slice(e+1-len, e+1)); if (j !== undefined) { if (j !== li) found.add(j); break; } } }
+    found.forEach(j => refs.push([li, ai, j])); }));
+  // 關鍵詞：簡化版（2～4 字詞 TF-IDF）
+  const STOP = new Set('之及或其與於者為以並得應依本法條項款第一二三四五六七八九十百千零規定前後但如有不經由所該等此'.split(''));
+  const gramsOf = t => { const m = new Map(); for (const seg of t.match(/[一-鿿]+/g) || []) for (let k=2;k<=4;k++) for (let i=0;i+k<=seg.length;i++){ const g=seg.slice(i,i+k); if(STOP.has(g[0])||STOP.has(g[k-1]))continue; m.set(g,(m.get(g)||0)+1) } return m };
+  const tfs = laws.map(l => gramsOf(l.a.filter(a=>a[0]==='A').map(a=>a[2]).join('\n')));
+  const df = new Map(); tfs.forEach(tf => tf.forEach((_, g) => df.set(g, (df.get(g)||0)+1)));
+  const N = laws.length;
+  const kw = tfs.map(tf => { const longer = new Map(); tf.forEach((c,g)=>{ if(g.length<3)return; for(const s of [g.slice(1),g.slice(0,-1)]) longer.set(s,Math.max(longer.get(s)||0,c)) });
+    const sc=[]; tf.forEach((c,g)=>{ if(c>=2 && (longer.get(g)||0)<0.8*c) sc.push([g,(1+0.08*(g.length-2))*c*Math.log(N/df.get(g))]) }); sc.sort((a,b)=>b[1]-a[1]);
+    const pick=[]; const share=(x,y)=>{for(let i=0;i+2<=x.length;i++)if(y.includes(x.slice(i,i+2)))return true;return false};
+    for (const [g,s] of sc){ if(pick.some(p=>share(g,p[0])))continue; pick.push([g,Math.round(s*10)/10]); if(pick.length>=24)break } return pick });
+  return { upd: raw.UpdateDate, laws, refs, kw };
+}
+$('#loadBtn').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#loading').style.display = 'grid'; $('#loadmsg').textContent = `正在讀取 ${f.name}…`;
+  await new Promise(r => setTimeout(r, 50));
+  try {
+    const txt = (await gunzip(await f.arrayBuffer())).replace(/^﻿/, '');
+    const j = JSON.parse(txt);
+    let d;
+    if (j.Laws) { $('#loadmsg').textContent = '正在分析引用關係與關鍵詞（約 10 秒）…'; await new Promise(r => setTimeout(r, 50)); d = buildFromRaw(j); }
+    else if (j.laws && j.refs) d = j;
+    else throw new Error('看不懂這個檔案的格式，請用法務部開放資料的 ChLaw.json');
+    d.file = f.name; setData(d); toast('已載入 ' + f.name); show(cur);
+  } catch (err) { alert('載入失敗：' + err.message); }
+  $('#loading').style.display = 'none'; e.target.value = '';
+};
+
+/* ================= 共用：條文卡片 ================= */
+const artKey = (li, ai) => D.laws[li].n + '|' + D.laws[li].a[ai][1];
+function findKey(k){const p=k.lastIndexOf('|');const li=byName.get(k.slice(0,p));if(li===undefined)return null;const ai=D.laws[li].a.findIndex(a=>a[1]===k.slice(p+1));return ai<0?null:[li,ai]}
+function hlText(t, words){
+  let h = esc(t); const ws = (words||[]).filter(Boolean).map(w => esc(w)).sort((a,b)=>b.length-a.length);
+  if (!ws.length) return h;
+  const re = new RegExp(ws.map(w => w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'), 'g');
+  return h.replace(re, m => `<mark>${m}</mark>`);
+}
+function artCard(li, ai, words, opts={}){
+  const l = D.laws[li], a = l.a[ai], k = artKey(li, ai);
+  const fav = favs.includes(k), cm = cmps.includes(k);
+  return `<div class="art" data-li="${li}" data-ai="${ai}" ${opts.id?`id="${opts.id}"`:''}>
+    <div class="ah"><span class="ln" data-act="open">${opts.noName?'':esc(l.n)+' '}<b>${esc(a[1])}</b></span>${isAb(l)?'<span class="dim">（已廢止）</span>':''}
+    <span class="tools"><button data-act="fav" class="${fav?'on':''}" title="收藏">${fav?'★':'☆'}</button><button data-act="cmp" class="${cm?'on':''}" title="加入比較">▣</button><button data-act="say" title="朗讀">▶</button><button data-act="ai" title="問 AI 助理">✦</button></span></div>
+    <div class="ac">${hlText(a[2], words)}</div></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.art'); if (!card) return;
+  const li = +card.dataset.li, ai = +card.dataset.ai, k = artKey(li, ai), act = b.dataset.act;
+  if (act === 'open') { openLaw(li, ai); }
+  else if (act === 'fav') { favs = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; LS.set('favs', favs); b.classList.toggle('on'); b.textContent = favs.includes(k) ? '★' : '☆'; refreshBadges(); toast(favs.includes(k) ? '已收藏' : '已取消收藏'); if (cur==='favs') renderFavs(); }
+  else if (act === 'cmp') { if (cmps.includes(k)) cmps = cmps.filter(x => x !== k); else { if (cmps.length >= 4) { toast('比較最多 4 條'); return; } cmps = [...cmps, k]; } LS.set('cmps', cmps); b.classList.toggle('on'); refreshBadges(); toast(cmps.includes(k) ? `已加入比較（${cmps.length}）` : '已移出比較'); if (cur==='cmp') renderCmp(); }
+  else if (act === 'say') { speak(D.laws[li].n + D.laws[li].a[ai][1] + '。' + D.laws[li].a[ai][2]); }
+  else if (act === 'ai') { aiContext = [li, ai]; $('#aiCtx').innerHTML = `已帶入條文：<b>${esc(D.laws[li].n)} ${esc(D.laws[li].a[ai][1])}</b>（會放進提示詞）　<a href="#" id="aiCtxX">移除</a>`; show('ai'); $('#aiQ').focus(); }
+});
+function speak(t){ if (!('speechSynthesis' in window)) { toast('這個瀏覽器不支援朗讀'); return; } speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-TW'; u.rate = 1; speechSynthesis.speak(u); toast('朗讀中（再按一次其他條文可切換）'); }
+function refreshBadges(){ $('#favN').textContent = favs.length; $('#cmpN').textContent = cmps.length; }
+
+/* ================= 導覽 ================= */
+let cur = 'search';
+function show(v){
+  if (v === 'official') renderOfficial();
+  cur = v; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v !== 'graph') $('#fp').classList.remove('on');
+  if (v === 'favs') renderFavs(); if (v === 'cmp') renderCmp(); if (v === 'stats') renderStats();
+  if (v === 'graph' && gState.center == null) drawGraph(byName.get('性別平等工作法') ?? 0);
+  history.replaceState(null, '', '#' + v);
+}
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
+$('#aiBtn').onclick = () => show('ai');
+const THEMES = ['', 'paper', 'navy'];
+function setTheme(t){ document.documentElement.dataset.theme = t; LS.set('theme', t); }
+setTheme(LS.get('theme', ''));
+$('#themeBtn').onclick = $('#themeBtn2').onclick = () => { const i = THEMES.indexOf(document.documentElement.dataset.theme || ''); setTheme(THEMES[(i + 1) % THEMES.length]); };
+$('#clearBtn').onclick = () => { ['#q','#rFind','#rNo','#aiQ','#aiLaw'].forEach(s => $(s).value = ''); $('#qScope').value = 'all'; $('#qAgency').value = ''; $('#qAb').checked = false; $('#sOut').innerHTML = ''; $('#aiOut').innerHTML = ''; aiContext = null; $('#aiCtx').textContent = ''; toast('已清除查詢條件'); };
+
+/* ================= 法規查詢 ================= */
+let sRes = null;
+function doSearch(){
+  const q = $('#q').value.trim(); const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) { $('#sOut').innerHTML = ''; return; }
+  const scope = $('#qScope').value, ag = $('#qAgency').value, ab = $('#qAb').checked;
+  const t0 = performance.now();
+  const lawHits = [], arts = [];
+  D.laws.forEach((l, li) => {
+    if (!ab && isAb(l)) return; if (ag && l.g !== ag) return;
+    const nameHit = words.every(w => l.n.includes(w));
+    if (nameHit && scope !== 'art') lawHits.push(li);
+    if (scope === 'name') return;
+    l.a.forEach((a, ai) => { if (a[0] === 'A' && words.every(w => a[2].includes(w) || l.n.includes(w)) && words.some(w => a[2].includes(w))) arts.push([li, ai]); });
+  });
+  lawHits.sort((a, b) => D.laws[a].n.length - D.laws[b].n.length);
+  // 條文排序：命中次數多、法規名稱也命中者在前
+  const score = ([li, ai]) => words.reduce((s, w) => s + D.laws[li].a[ai][2].split(w).length - 1 + (D.laws[li].n.includes(w) ? 3 : 0), 0);
+  arts.sort((x, y) => score(y) - score(x));
+  sRes = { words, arts, shown: 0 };
+  const ms = Math.round(performance.now() - t0);
+  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">找到法規 ${fmt(lawHits.length)} 部、條文 ${fmt(arts.length)} 條（${ms} ms）</div>` +
+    (lawHits.length ? `<div class="lawchips">${lawHits.slice(0, 60).map(li => `<button class="chip" data-law="${li}">${esc(D.laws[li].n)}<span class="dim">${D.laws[li].nA} 條</span></button>`).join('')}${lawHits.length>60?'<span class="hint">…</span>':''}</div>` : '') +
+    `<div class="list" id="sList"></div><button class="btn more" id="sMore" style="display:none">顯示更多</button>` +
+    (!arts.length && !lawHits.length ? '<div class="empty">沒有找到，換個關鍵字或勾選「含已廢止」試試。</div>' : '');
+  moreResults();
+}
+function moreResults(){
+  const n = sRes.shown, list = $('#sList'); if (!list) return;
+  list.insertAdjacentHTML('beforeend', sRes.arts.slice(n, n + 40).map(([li, ai]) => artCard(li, ai, sRes.words)).join(''));
+  sRes.shown = Math.min(n + 40, sRes.arts.length);
+  $('#sMore').style.display = sRes.shown < sRes.arts.length ? 'block' : 'none';
+  $('#sMore').textContent = `顯示更多（還有 ${fmt(sRes.arts.length - sRes.shown)} 條）`;
+}
+$('#qGo').onclick = doSearch; $('#q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('#sOut').addEventListener('click', e => { if (e.target.id === 'sMore') moreResults(); const c = e.target.closest('[data-law]'); if (c) openLaw(+c.dataset.law); });
+function searchFor(w){ $('#q').value = w; $('#qScope').value = 'all'; show('search'); doSearch(); }
+
+/* ================= 法規閱讀 ================= */
+let readLaw = null;
+function openLaw(li, ai){ show('read'); $('#rLaw').value = D.laws[li].n; renderLaw(li, ai); }
+function renderLaw(li, focusAi){
+  readLaw = li; const l = D.laws[li], fw = $('#rFind').value.trim();
+  const dt = s => s && s.length === 8 ? `${s.slice(0,4)}/${s.slice(4,6)}/${s.slice(6)}` : (s || '—');
+  let toc = '', body = '';
+  l.a.forEach((a, ai) => {
+    if (a[0] === 'C') { toc += `<a href="#" data-go="${ai}">${esc(a[2])}</a>`; body += `<div class="chap" id="r-${ai}">${esc(a[2])}</div>`; }
+    else if (!fw || a[2].includes(fw)) body += artCard(li, ai, fw ? [fw] : [], { id: 'r-' + ai, noName: true });
+  });
+  const nOut = outR[li].size, nIn = inR[li].size;
+  $('#rOut').innerHTML = `<div class="readgrid"><div class="box toc">${toc ? '<div class="hint" style="padding:0 8px 6px">目錄</div>' + toc : '<div class="hint">本法未分章節</div>'}</div>
+    <div><div class="box lawhead"><h4>${esc(l.n)}</h4>${l.en ? `<div class="hint" style="margin-bottom:8px">${esc(l.en)}</div>` : ''}
+      <div class="kv"><span>位階</span><b>${esc(l.lv)}${isAb(l) ? '（已廢止）' : ''}</b><span>類別</span><b>${esc(l.c)}</b><span>修正日期</span><b>${dt(l.m)}</b><span>生效日期</span><b>${dt(l.e)}</b><span>條文</span><b>${l.nA} 條</b><span>關聯</span><b>引用 ${nOut} 部、被 ${nIn} 部引用 <a href="#" id="rGraph">看關聯圖</a></b></div>
+      ${l.f ? `<details><summary>前言</summary><pre class="hist">${esc(l.f)}</pre></details>` : ''}
+      ${l.h ? `<details><summary>沿革</summary><pre class="hist">${esc(l.h)}</pre></details>` : ''}
+      ${l.ab ? `<p class="muted">${esc(l.ab)}</p>` : ''}
+      <div class="row" style="margin-top:10px"><a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">全國法規資料庫原文 ↗</a></div></div>
+      <div class="list">${body || '<div class="empty">本法沒有符合的條文</div>'}</div></div></div>`;
+  $('#rGraph').onclick = e => { e.preventDefault(); show('graph'); $('#gLaw').value = l.n; drawGraph(li); };
+  if (focusAi != null) { const el = document.getElementById('r-' + focusAi); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
+  else window.scrollTo(0, 0);
+}
+function readGo(){
+  const li = byName.get($('#rLaw').value.trim());
+  if (li === undefined) { const cand = D.laws.find(l => l.n.includes($('#rLaw').value.trim())); if (!cand || !$('#rLaw').value.trim()) { toast('找不到這部法規'); return; } $('#rLaw').value = cand.n; return readGo(); }
+  let ai = null; const no = $('#rNo').value.trim();
+  if (no) { const want = '第' + no.replace(/^第|條$/g, '').replace(/之/g, '-') + '條'; ai = D.laws[li].a.findIndex(a => a[1] === want); if (ai < 0) { toast('本法沒有' + want); ai = null; } }
+  renderLaw(li, ai);
+}
+$('#rGo').onclick = readGo; ['#rLaw','#rNo','#rFind'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter') readGo(); });
+$('#rOut').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); document.getElementById('r-' + a.dataset.go).scrollIntoView({ behavior: 'smooth' }); } });
+
+/* ================= 收藏、比較 ================= */
+function renderFavs(){
+  const items = favs.map(findKey);
+  $('#favOut').innerHTML = favs.length ? items.map((p, i) => p ? artCard(p[0], p[1]) : `<div class="art muted">（目前資料中找不到：${esc(favs[i])}）</div>`).join('') : '<div class="empty">還沒有收藏的條文</div>';
+}
+$('#favCopy').onclick = () => { const t = favs.map(findKey).filter(Boolean).map(([li, ai]) => `${D.laws[li].n} ${D.laws[li].a[ai][1]}\n${D.laws[li].a[ai][2]}`).join('\n\n'); copy(t); };
+$('#favClear').onclick = () => { if (favs.length && confirm('確定清空全部收藏？')) { favs = []; LS.set('favs', favs); refreshBadges(); renderFavs(); } };
+function diffHTML(a, b){
+  // 逐字 LCS 差異（長度過長時改為不比對）
+  if (a.length * b.length > 4e6) return [esc(a), esc(b)];
+  const n = a.length, m = b.length, dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  let i = 0, j = 0, A = '', B = '';
+  const push = (s, tag, ch) => s + (tag ? `<${tag}>${esc(ch)}</${tag}>` : esc(ch));
+  while (i < n && j < m) { if (a[i] === b[j]) { A += esc(a[i]); B += esc(b[j]); i++; j++; } else if (dp[i+1][j] >= dp[i][j+1]) { A = push(A, 'del', a[i++]); } else { B = push(B, 'ins', b[j++]); } }
+  while (i < n) A = push(A, 'del', a[i++]); while (j < m) B = push(B, 'ins', b[j++]);
+  return [A.replace(/<\/del><del>/g, ''), B.replace(/<\/ins><ins>/g, '')];
+}
+function renderCmp(){
+  const items = cmps.map(findKey).filter(Boolean);
+  if (!items.length) { $('#cmpOut').innerHTML = '<div class="empty">還沒有加入比較的條文</div>'; return; }
+  let html = items.map(p => artCard(p[0], p[1]));
+  if (items.length === 2 && $('#cmpDiff').checked) {
+    const [x, y] = items.map(([li, ai]) => D.laws[li].a[ai][2]); const [A, B] = diffHTML(x, y);
+    html = html.map((h, k) => h.replace(/<div class="ac">[\s\S]*<\/div><\/div>$/, `<div class="ac">${k ? B : A}</div></div>`));
+  }
+  $('#cmpOut').innerHTML = html.join('');
+}
+$('#cmpClear').onclick = () => { cmps = []; LS.set('cmps', cmps); refreshBadges(); renderCmp(); };
+$('#cmpDiff').onchange = renderCmp;
+function copy(t){ navigator.clipboard.writeText(t).then(() => toast('已複製'), () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }); }
+
+/* ================= 資料統計 ================= */
+let statsDone = false;
+function bars(entries, max, onclick){ return entries.map(([k, v]) => `<div class="bar" ${onclick ? `data-${onclick}="${esc(k)}"` : ''} title="${esc(k)}：${fmt(v)}"><span class="lbl">${esc(k)}</span><span class="trk"><span class="fil" style="display:block;width:${(v / max * 100).toFixed(1)}%"></span></span><span class="num">${fmt(v)}</span></div>`).join(''); }
+function renderStats(){
+  if (statsDone) return; statsDone = true;
+  const cur = D.laws.filter(l => !isAb(l)), nArt = cur.reduce((s, l) => s + l.nA, 0);
+  const ag = {}; cur.forEach(l => ag[l.g] = (ag[l.g] || 0) + 1);
+  const agE = Object.entries(ag).sort((a, b) => b[1] - a[1]).slice(0, 18);
+  const yr = {}; cur.forEach(l => { const y = +(l.m || '').slice(0, 4); if (y) yr[y] = (yr[y] || 0) + 1; });
+  const y1 = new Date().getFullYear(), years = []; for (let y = y1 - 24; y <= y1; y++) years.push([y, yr[y] || 0]);
+  const ymax = Math.max(...years.map(x => x[1]), 1);
+  const cited = cur.map(l => [l.n, inR[l.i].size]).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  const citing = cur.map(l => [l.n, outR[l.i].size]).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  const big = cur.map(l => [l.n, l.nA]).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  $('#stOut').innerHTML = `<div class="kpis">
+    <div class="kpi"><div class="v">${fmt(cur.length)}</div><div class="k">現行法律（含憲法）</div></div>
+    <div class="kpi"><div class="v">${fmt(D.laws.length - cur.length)}</div><div class="k">已廢止法規</div></div>
+    <div class="kpi"><div class="v">${fmt(nArt)}</div><div class="k">現行條文數</div></div>
+    <div class="kpi"><div class="v">${fmt(D.refs.length)}</div><div class="k">條文中提及其他法規次數</div></div>
+    <div class="kpi"><div class="v">${fmt(Object.keys(ag).length)}</div><div class="k">主管機關</div></div></div>
+    <div class="charts">
+      <div class="box chart"><h5>各主管機關的現行法律數（前 18 名）</h5>${bars(agE, agE[0][1], 'ag')}</div>
+      <div class="box chart"><h5>最近 25 年：最後修正年份分布</h5><div class="cols">${years.map(([y, v]) => `<div style="height:${(v / ymax * 100).toFixed(1)}%" title="${y} 年：${v} 部"></div>`).join('')}</div><div class="colx"><span>${years[0][0]}</span><span>${y1}</span></div>
+        <p class="hint">每部法律只算最近一次修正的年份。</p></div>
+      <div class="box chart"><h5>最常被其他法律引用（被幾部法律提及）</h5>${bars(cited, cited[0][1], 'law')}</div>
+      <div class="box chart"><h5>最常引用其他法律（提及幾部法律）</h5>${bars(citing, citing[0][1], 'law')}</div>
+      <div class="box chart"><h5>條文最多的法律</h5>${bars(big, big[0][1], 'law')}</div>
+    </div>`;
+}
+$('#stOut').addEventListener('click', e => {
+  const a = e.target.closest('[data-ag]'); if (a) { $('#q').value = ''; $('#qAgency').value = a.dataset.ag; $('#qScope').value = 'name'; show('search'); listAgency(a.dataset.ag); return; }
+  const b = e.target.closest('[data-law]'); if (b) { const li = byName.get(b.dataset.law); show('graph'); $('#gLaw').value = b.dataset.law; drawGraph(li); }
+});
+function listAgency(g){ const ls = D.laws.filter(l => l.g === g && !isAb(l)).sort((a, b) => b.nA - a.nA);
+  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">${esc(g)}主管的現行法律 ${ls.length} 部</div><div class="lawchips">${ls.map(l => `<button class="chip" data-law="${l.i}">${esc(l.n)}<span class="dim">${l.nA} 條</span></button>`).join('')}</div>`; }
+
+/* ================= 法規關聯圖 ================= */
+const PAL = ['#5fb3a6','#e6b04f','#7f8ff0','#e0716e','#8fcf6a','#b98be6','#5aa8d8','#e889b8','#c9a26b','#6fd0c0','#d7d36b','#9aa7b4'];
+const gState = { center: null, nodes: [], edges: [], k: 1, tx: 0, ty: 0, sel: null, groupColor: new Map() };
+const svg = $('#gsvg'), gview = $('#gview'), NS = 'http://www.w3.org/2000/svg';
+function drawGraph(center){
+  if (center == null || center < 0) return;
+  gState.center = center; $('#gLaw').value = D.laws[center].n;
+  const dir = $('#gDir').value, depth = +$('#gDepth').value;
+  const nodes = new Map([[center, { id: center, d: 0 }]]), edges = new Map();
+  const addE = (f, t) => { const k = f + '>' + t; if (!edges.has(k)) edges.set(k, { s: f, t, w: (outR[f].get(t) || []).length }); };
+  let frontier = [center];
+  for (let d = 1; d <= depth; d++) {
+    const next = [];
+    for (const u of frontier) {
+      const nb = [];
+      if (dir !== 'in') outR[u].forEach((arr, v) => nb.push([v, 'o', arr.length]));
+      if (dir !== 'out') inR[u].forEach((arr, w) => nb.push([w, 'i', arr.length]));
+      if (d > 1) nb.sort((a, b) => b[2] - a[2]);
+      for (const [v, kind] of (d > 1 ? nb.slice(0, 6) : nb)) {
+        if (!nodes.has(v)) { if (nodes.size >= 90) continue; nodes.set(v, { id: v, d }); next.push(v); }
+        kind === 'o' ? addE(u, v) : addE(v, u);
+      }
+    }
+    frontier = next;
+  }
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 620;
+  const arr = [...nodes.values()];
+  arr.forEach((n, i) => { const ang = i / arr.length * Math.PI * 2; const r = n.d === 0 ? 0 : 160 * n.d; n.x = W / 2 + Math.cos(ang) * r + Math.random() * 4; n.y = H / 2 + Math.sin(ang) * r + Math.random() * 4; n.vx = n.vy = 0;
+    n.r = n.d === 0 ? 34 : n.d === 1 ? 9 + Math.min(9, Math.log2(1 + inR[n.id].size) * 1.6) : 6 + Math.min(4, Math.log2(1 + inR[n.id].size)); });
+  gState.nodes = arr; gState.edges = [...edges.values()]; gState.sel = null; gState.k = 1; gState.tx = 0; gState.ty = 0;
+  arr[0].fx = W / 2; arr[0].fy = H / 2;
+  renderGraphDom(); simulate(); renderGInfo(center);
+  $('#gCount').textContent = `節點 ${arr.length} · 引用關係 ${gState.edges.length}`;
+  $('#fp').classList.remove('on');
+}
+function renderGraphDom(){
+  const mode = $('#gGroup').value, cnt = new Map();
+  gState.nodes.forEach(n => { n.g = groupOf(n.id, mode); cnt.set(n.g, (cnt.get(n.g) || 0) + 1); });
+  const groups = [...cnt.entries()].sort((a, b) => b[1] - a[1]); const gc = new Map(groups.map(([g], i) => [g, PAL[Math.min(i, PAL.length - 1)]])); gState.gc = gc;
+  const top = groups.slice(0, PAL.length - 1), rest = groups.slice(PAL.length - 1).reduce((s, x) => s + x[1], 0);
+  $('#gLegend').innerHTML = top.map(([g, c]) => `<span><i style="background:${gc.get(g)}"></i>${esc(g)} ${c}</span>`).join('') + (rest ? `<span><i style="background:${PAL[PAL.length - 1]}"></i>其他 ${rest}</span>` : '');
+  const E = $('#gedges'), N = $('#gnodes'); E.innerHTML = ''; N.innerHTML = '';
+  const byId = new Map(gState.nodes.map(n => [n.id, n]));
+  const ek = new Set(gState.edges.map(e => e.s + '>' + e.t));
+  gState.edges.forEach(e => { e.S = byId.get(e.s); e.T = byId.get(e.t); e.bi = ek.has(e.t + '>' + e.s); const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke-width', Math.min(4, 1 + Math.log2(e.w || 1))); ln.setAttribute('marker-end', 'url(#arr)'); E.appendChild(ln); e.el = ln; });
+  gState.nodes.forEach(n => {
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'node' + (n.d > 1 ? ' d2' : '')); g.dataset.id = n.id;
+    const color = gc.get(n.g);
+    g.innerHTML = (n.d === 0 ? `<circle r="${n.r + 6}" fill="none" stroke="${color}" stroke-dasharray="3 4" stroke-width="2.5" style="stroke:${color}"></circle>` : '') +
+      `<circle class="c" r="${n.r}" fill="${color}"></circle><text text-anchor="middle" dy="${n.r + 16}">${esc(trunc(D.laws[n.id].n, 16))}</text><title>${esc(D.laws[n.id].n)}（${esc(n.g)}）</title>`;
+    N.appendChild(g); n.el = g;
+  });
+  paint();
+}
+const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+function paint(){
+  gview.setAttribute('transform', `translate(${gState.tx},${gState.ty}) scale(${gState.k})`); svg.classList.toggle('zin', gState.k > 1.3);
+  gState.nodes.forEach(n => n.el.setAttribute('transform', `translate(${n.x},${n.y})`));
+  gState.edges.forEach(e => { const dx = e.T.x - e.S.x, dy = e.T.y - e.S.y, L = Math.hypot(dx, dy) || 1, o = e.bi ? 5 : 0, ox = -dy / L * o, oy = dx / L * o;
+    e.el.setAttribute('x1', e.S.x + dx / L * e.S.r + ox); e.el.setAttribute('y1', e.S.y + dy / L * e.S.r + oy);
+    e.el.setAttribute('x2', e.T.x - dx / L * (e.T.r + 4) + ox); e.el.setAttribute('y2', e.T.y - dy / L * (e.T.r + 4) + oy); });
+}
+let simHandle = 0;
+function simulate(iter = 320, autoFit = true){
+  cancelAnimationFrame(simHandle); let t = 0; const ns = gState.nodes, es = gState.edges;
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 620;
+  const step = () => {
+    const alpha = Math.max(0.02, 1 - t / iter);
+    for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) {
+      const a = ns[i], b = ns[j]; let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy + 0.01; const d = Math.sqrt(d2);
+      const f = 7500 / d2 * alpha + (d < a.r + b.r + 34 ? (a.r + b.r + 34 - d) * 0.5 : 0); dx /= d; dy /= d;
+      a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+    }
+    es.forEach(e => { const a = e.S, b = e.T, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; const want = 190 + (a.d + b.d > 2 ? 30 : 0); const f = (d - want) * 0.03 * alpha;
+      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f; });
+    ns.forEach(n => { n.vx += (W / 2 - n.x) * 0.004 * alpha; n.vy += (H / 2 - n.y) * 0.004 * alpha;
+      if (n.fx != null) { n.x = n.fx; n.y = n.fy; n.vx = n.vy = 0; return; }
+      n.vx *= 0.6; n.vy *= 0.6; n.x += Math.max(-30, Math.min(30, n.vx)); n.y += Math.max(-30, Math.min(30, n.vy)); });
+    paint(); if (++t < iter) simHandle = requestAnimationFrame(step); else if (autoFit) fitGraph();
+  };
+  step();
+}
+// 平移、縮放、拖曳節點
+let drag = null;
+const toWorld = (cx, cy) => { const r = svg.getBoundingClientRect(); return [(cx - r.left - gState.tx) / gState.k, (cy - r.top - gState.ty) / gState.k]; };
+svg.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.node'); svg.setPointerCapture(e.pointerId);
+  if (g) { const n = gState.nodes.find(n => n.id == g.dataset.id); drag = { n, moved: false, sx: e.clientX, sy: e.clientY, wasFixed: n.fx != null }; }
+  else { drag = { pan: true, sx: e.clientX, sy: e.clientY, tx: gState.tx, ty: gState.ty }; svg.classList.add('drag'); }
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (drag.pan) { gState.tx = drag.tx + e.clientX - drag.sx; gState.ty = drag.ty + e.clientY - drag.sy; paint(); return; }
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+  if (drag.moved) { const [x, y] = toWorld(e.clientX, e.clientY); drag.n.fx = drag.n.x = x; drag.n.fy = drag.n.y = y; paint(); }
+});
+svg.addEventListener('pointerup', e => {
+  if (drag && drag.n && !drag.moved) {
+    const id = drag.n.id, now = Date.now();
+    if (svg._last && svg._last.id === id && now - svg._last.t < 350) { drawGraph(id); svg._last = null; }
+    else { svg._last = { id, t: now }; selectNode(id); }
+  }
+  drag = null; svg.classList.remove('drag');
+});
+svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+function zoomAt(px, py, f){ const k = Math.max(0.25, Math.min(4, gState.k * f)); f = k / gState.k; gState.tx = px - (px - gState.tx) * f; gState.ty = py - (py - gState.ty) * f; gState.k = k; paint(); }
+$('#gIn').onclick = () => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, 1.25);
+$('#gOut').onclick = () => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, 0.8);
+const fitGraph = () => { const ns = gState.nodes; if (!ns.length) return; const xs = ns.map(n => n.x), ys = ns.map(n => n.y);
+  const x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60, y0 = Math.min(...ys) - 50, y1 = Math.max(...ys) + 60, W = svg.clientWidth, H = svg.clientHeight;
+  const k = Math.min(1.3, W / (x1 - x0), H / (y1 - y0)); gState.k = k; gState.tx = (W - (x0 + x1) * k) / 2; gState.ty = (H - (y0 + y1) * k) / 2; paint(); };
+$('#gFit').onclick = fitGraph;
+$('#gGo').onclick = () => { const v = $('#gLaw').value.trim(); let li = byName.get(v); if (li === undefined) { const c = D.laws.find(l => !isAb(l) && l.n.includes(v)); if (!c || !v) { toast('找不到這部法規'); return; } li = c.i; } drawGraph(li); };
+$('#gLaw').onkeydown = e => { if (e.key === 'Enter') $('#gGo').click(); };
+$('#gDir').onchange = $('#gDepth').onchange = () => drawGraph(gState.center);
+$('#gGroup').onchange = () => renderGraphDom();
+function selectNode(id){
+  gState.sel = id;
+  gState.nodes.forEach(n => n.el.classList.toggle('sel', n.id === id));
+  gState.edges.forEach(e => { const hot = e.s === id || e.t === id; e.el.classList.toggle('hot', hot); e.el.setAttribute('marker-end', hot ? 'url(#arrh)' : 'url(#arr)'); });
+  renderGInfo(id);
+  if (id === gState.center) { $('#fp').classList.remove('on'); return; }
+  openPanel(id);
+}
+function renderGInfo(id){
+  const l = D.laws[id];
+  $('#gInfo').innerHTML = `<div class="hint">${id === gState.center ? '中心法規' : '選取的法規'}</div><h4 style="font-family:var(--serif);color:var(--accent);font-size:21px;margin:2px 0 8px">${esc(l.n)}</h4>
+    <div class="kv"><span>主管機關</span><b>${esc(l.g)}</b><span>位階</span><b>${esc(l.lv)}${isAb(l) ? '（已廢止）' : ''}</b><span>修正日期</span><b>${l.m ? l.m.slice(0,4) + '/' + l.m.slice(4,6) + '/' + l.m.slice(6) : '—'}</b><span>條文</span><b>${l.nA} 條</b>
+    <span>引用</span><b>${outR[id].size} 部法律</b><span>被引用</span><b>${inR[id].size} 部法律</b></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" id="giRead">閱讀全文</button>${id !== gState.center ? '<button class="btn sm teal" id="giCenter">以它為中心</button>' : ''}</div>`;
+  $('#giRead').onclick = () => openLaw(id); if ($('#giCenter')) $('#giCenter').onclick = () => drawGraph(id);
+  const kw = (D.kw && D.kw[id]) || []; const mx = kw.length ? kw[0][1] : 1;
+  $('#gCloud').innerHTML = kw.length ? kw.map(([w, s]) => `<span data-w="${esc(w)}" style="font-size:${(13 + 15 * Math.sqrt(s / mx)).toFixed(1)}px;opacity:${(0.55 + 0.45 * s / mx).toFixed(2)}">${esc(w)}</span>`).join('') : '<span class="hint">（無資料）</span>';
+}
+$('#gCloud').onclick = e => { const s = e.target.closest('[data-w]'); if (s) searchFor(s.dataset.w); };
+
+// 浮動面板：中心法規與選取法規之間的關係條文
+function openPanel(id){
+  const c = gState.center, L = D.laws[id], C = D.laws[c];
+  const a1 = outR[c].get(id) || [], a2 = outR[id].get(c) || [];
+  $('#fpTitle').innerHTML = `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${gState.gc.get(gState.nodes.find(n=>n.id===id).g)};margin-right:10px"></span>${esc(L.n)}`;
+  $('#fpSub').innerHTML = `與中心「${esc(C.n)}」的相關條文　<span class="dim">⠿ 拖曳標題列可移動・右下角可縮放</span>`;
+  const sec = (title, li, arr, word) => `<div class="sec"><h5>${title}<small>${arr.length} 條</small></h5>${arr.length ? arr.map(ai => artCard(li, ai, [word])).join('') : '<div class="hint" style="padding:6px 0">沒有</div>'}</div>`;
+  $('#fpBody').innerHTML = sec(`「${esc(C.n)}」提及本法`, c, a1, L.n) + sec(`本法提及「${esc(C.n)}」`, id, a2, C.n);
+  $('#fpBody').scrollTop = 0;
+  $('#fp').classList.add('on'); $('#fp').dataset.id = id;
+}
+$('#fpClose').onclick = () => { $('#fp').classList.remove('on'); };
+$('#fpRead').onclick = () => openLaw(+$('#fp').dataset.id);
+$('#fpDock').onclick = () => { const p = $('#fp'); p.classList.toggle('dock'); $('#fpDock').textContent = p.classList.contains('dock') ? '⇤ 浮動' : '⇥ 停靠'; };
+(() => { const p = $('#fp'), h = $('#fpHead'); let s = null;
+  h.addEventListener('pointerdown', e => { if (e.target.closest('button') || p.classList.contains('dock')) return; const r = p.getBoundingClientRect(); s = { x: e.clientX - r.left, y: e.clientY - r.top }; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!s) return; p.style.left = Math.max(0, e.clientX - s.x) + 'px'; p.style.top = Math.max(0, e.clientY - s.y) + 'px'; p.style.right = 'auto'; });
+  h.addEventListener('pointerup', () => s = null); })();
+
+/* ================= AI 法規助理（本機檢索 + 提示詞） ================= */
+let aiContext = null, aiHits = [];
+document.addEventListener('click', e => { if (e.target.id === 'aiCtxX') { e.preventDefault(); aiContext = null; $('#aiCtx').textContent = ''; } });
+const QSTOP = new Set('的了嗎呢什麼怎樣如何請問我你他她它是要可以會有沒在和跟就都也還這那個些被把讓給對從到為與及或嗎啊吧呀'.split(''));
+// 口語 → 法律用語（擴充查詢詞）
+const SYN = { '公司':['雇主'],'老闆':['雇主'],'員工':['受僱者','勞工'],'上班族':['受僱者','勞工'],'薪水':['薪資','工資'],'工資':['薪資'],'減薪':['薪資','調降'],'降薪':['薪資','調降'],
+  '開除':['解僱','終止勞動契約'],'辭退':['解僱','終止勞動契約'],'資遣':['資遣費'],'加班':['延長工作時間','加班費'],'請假':['假'],'懷孕':['妊娠','分娩'],'生小孩':['分娩','產假'],
+  '小孩':['子女','兒童'],'孩子':['子女','兒童'],'房東':['出租人'],'房客':['承租人'],'租房':['租賃'],'押金':['擔保金','押租金'],'車禍':['交通事故','肇事'],'酒駕':['酒精濃度','酒後駕車'],
+  '離婚':['離婚'],'遺產':['繼承','遺產'],'借錢':['借貸','消費借貸'],'欠錢':['債務','清償'],'網購':['通訊交易','消費者'],'退貨':['解除契約','退回'],'騷擾':['性騷擾','騷擾'],'霸凌':['霸凌'],
+  '偷拍':['竊錄','性影像'],'個資':['個人資料'],'罰多少':['罰鍰'],'罰款':['罰鍰'],'坐牢':['有期徒刑'],'關多久':['有期徒刑'],'違停':['停車'],'超速':['最高速限','超速'] };
+function aiSearch(){
+  const q = $('#aiQ').value.trim(); if (!q) { toast('請先輸入問題'); return; }
+  const lim = byName.get($('#aiLaw').value.trim());
+  const terms = new Map(); // 詞 → 權重
+  for (const seg of q.match(/[\u4e00-\u9fff]+/g) || []) for (let i = 0; i + 2 <= seg.length; i++) { const g = seg.slice(i, i + 2); if (!QSTOP.has(g[0]) && !QSTOP.has(g[1])) terms.set(g, 1); }
+  (q.match(/[A-Za-z0-9]{2,}/g) || []).forEach(w => terms.set(w, 1));
+  for (const [k, vs] of Object.entries(SYN)) if (q.includes(k)) vs.forEach(v => { if (!terms.has(v)) terms.set(v, 0.9); });
+  const G = [...terms.keys()], Wt = [...terms.values()]; if (!G.length) { toast('問題裡找不到可用的關鍵詞'); return; }
+  const df = new Array(G.length).fill(0), cand = [];
+  D.laws.forEach((l, li) => { if (isAb(l) || (lim !== undefined && li !== lim)) return;
+    l.a.forEach((a, ai) => { if (a[0] !== 'A') return; let hit = null; for (let k = 0; k < G.length; k++) if (a[2].includes(G[k])) { (hit ||= []).push(k); df[k]++; } if (hit) cand.push([li, ai, hit]); }); });
+  const N = D.laws.reduce((s, l) => s + l.nA, 0);
+  const idf = df.map((d, k) => Wt[k] * Math.log(1 + N / (1 + d)) ** 1.6);
+  // 法規層級的相關度：這部法規的條文一共命中了哪些不同的詞
+  const lawHit = new Map(); cand.forEach(([li, , hit]) => { if (!lawHit.has(li)) lawHit.set(li, new Set()); hit.forEach(k => lawHit.get(li).add(k)); });
+  const lawScore = new Map(); let lmax = 1e-9; lawHit.forEach((set, li) => { const s = [...set].reduce((t, k) => t + idf[k], 0); lawScore.set(li, s); lmax = Math.max(lmax, s); });
+  aiHits = cand.map(([li, ai, hit]) => { const len = D.laws[li].a[ai][2].length; let s = hit.reduce((t, k) => t + idf[k], 0);
+    s /= Math.pow(Math.max(80, len) / 200, 0.25); s *= 1 + 0.8 * lawScore.get(li) / lmax; return [li, ai, s, hit]; })
+    .sort((a, b) => b[2] - a[2]).slice(0, 8);
+  const words = G.filter((_, k) => df[k] < N * 0.2);
+  $('#aiOut').innerHTML = aiHits.length ? `<div class="hint">依關鍵詞相關度排序的前 ${aiHits.length} 條（查詢詞：${esc(G.join('、'))}）。這是關鍵詞比對，不是 AI 判斷，請自行確認是否適用。</div><div class="list">${aiHits.map(([li, ai]) => artCard(li, ai, words)).join('')}</div>` : '<div class="empty">沒有找到相關條文，換個說法試試。</div>';
+}$('#aiGo').onclick = aiSearch;
+$('#aiCopy').onclick = () => {
+  const q = $('#aiQ').value.trim(); if (!q) { toast('請先輸入問題'); return; }
+  if (!aiHits.length && !aiContext) aiSearch();
+  const list = []; if (aiContext) list.push(aiContext); aiHits.forEach(([li, ai]) => { if (!list.some(x => x[0] === li && x[1] === ai)) list.push([li, ai]); });
+  const arts = list.map(([li, ai]) => `【${D.laws[li].n} ${D.laws[li].a[ai][1]}】\n${D.laws[li].a[ai][2]}`).join('\n\n');
+  copy(`你是熟悉中華民國（臺灣）法規的助理。請根據下列條文回答問題；引用時註明法規名稱與條號，條文不足以判斷時請直接說明，並提醒我必要時諮詢律師。\n\n問題：${q}\n\n參考條文（資料來源：全國法規資料庫，更新日 ${D.upd}）：\n${arts}`);
+};
+
+/* ================= 官網 ================= */
+function renderOfficial(){
+  const l = readLaw != null ? D.laws[readLaw] : (gState.center != null ? D.laws[gState.center] : null);
+  $('#offOut').innerHTML = `<div class="list" style="margin-top:0">
+    ${l ? `<div class="art"><div class="ah"><b>目前查看的法規：${esc(l.n)}</b></div><a class="btn gold" href="${esc(l.u)}" target="_blank" rel="noopener">在全國法規資料庫開啟 ↗</a></div>` : ''}
+    <div class="art"><div class="ah"><b>全國法規資料庫</b></div><div class="ac">法務部建置，收錄中央法規、法規命令與行政規則，含英譯法規。</div><a class="btn" href="https://law.moj.gov.tw/" target="_blank" rel="noopener">law.moj.gov.tw ↗</a></div>
+    <div class="art"><div class="ah"><b>開放資料下載</b></div><div class="ac">本站用的 ChLaw.json 可在這裡下載；下載後按左側「載入法規資料」即可換成最新版本。</div><a class="btn" href="https://law.moj.gov.tw/api/swagger/ui/index" target="_blank" rel="noopener">法規資料 API 說明 ↗</a></div>
+    <div class="art"><div class="ah"><b>司法院法學資料檢索系統</b></div><div class="ac">查判決、解釋、憲法法庭裁判。</div><a class="btn" href="https://judgment.judicial.gov.tw/" target="_blank" rel="noopener">judgment.judicial.gov.tw ↗</a></div>
+  </div>`;
+}
+
+/* ================= 啟動 ================= */
+loadDefault().then(() => {
+  $('#loading').style.display = 'none';
+  const v = location.hash.slice(1); if (['search','read','favs','cmp','stats','graph','ai','official'].includes(v)) show(v);
+}).catch(err => {
+  $('#loadmsg').innerHTML = `無法載入內建資料（${esc(err.message)}）。<br>若是直接用檔案開啟，請改用網址開啟，或按下方按鈕自行載入 ChLaw.json。<br><br><button class="btn gold" onclick="document.getElementById('fileIn').click()">載入法規資料</button>`;
+  document.querySelector('#loading .spin').style.display = 'none';
+});
+</script>
+</body>
+</html>
