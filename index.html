@@ -92,6 +92,8 @@ mark{background:none;color:var(--hl);font-weight:700}
 .chip{background:var(--card);border-radius:12px;padding:4px 12px;cursor:pointer;font-size:14px;border:0;box-shadow:var(--shadow)}
 .chip:hover{color:var(--accent)}
 .chip .dim{font-size:12px;margin-left:4px}
+.lvt{font-size:11px;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--deep);color:var(--accent2)}
+.ordbar{margin-top:12px;padding:12px 16px;border-radius:14px;background:var(--panel);box-shadow:var(--inset);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .more{display:block;margin:16px auto 0}
 .empty{color:var(--muted);text-align:center;padding:40px 10px}
 /* ---------- read view ---------- */
@@ -213,11 +215,12 @@ footer{color:var(--dim);font-size:12px;margin-top:30px}
 
     <!-- 法規查詢 -->
     <section class="view on" id="v-search">
-      <div class="vh"><h3>法規查詢</h3><p>輸入關鍵字（空白分隔＝同時包含），可搜尋法規名稱與條文內容。</p></div>
+      <div class="vh"><h3>法規查詢</h3><p>輸入關鍵字（空白分隔＝同時包含），可搜尋法律、命令的名稱與條文內容。命令條文分批下載，第一次搜尋命令條文時需要下載。</p></div>
       <div class="box">
         <div class="row">
           <input class="inp" id="q" placeholder="例如：性騷擾 申訴、育嬰留職停薪、酒駕" style="flex:1 1 320px">
           <select class="inp" id="qScope"><option value="all">名稱＋條文</option><option value="name">只搜法規名稱</option><option value="art">只搜條文</option></select>
+          <select class="inp" id="qLevel"><option value="">法律＋命令</option><option value="law">只搜法律</option><option value="ord">只搜命令</option></select>
           <select class="inp" id="qAgency"><option value="">全部主管機關</option></select>
           <label class="chk"><input type="checkbox" id="qAb">含已廢止</label>
           <button class="btn gold" id="qGo">查詢</button>
@@ -228,10 +231,10 @@ footer{color:var(--dim);font-size:12px;margin-top:30px}
 
     <!-- 法規閱讀 -->
     <section class="view" id="v-read">
-      <div class="vh"><h3>法規閱讀</h3><p>選擇一部法規閱讀全文，左側目錄可跳到章節。</p></div>
+      <div class="vh"><h3>法規閱讀</h3><p>選擇一部法律或命令閱讀全文，左側目錄可跳到章節。</p></div>
       <div class="box row">
-        <input class="inp" id="rLaw" list="lawList" placeholder="輸入法規名稱，例如：民法" style="flex:1 1 300px">
-        <datalist id="lawList"></datalist>
+        <input class="inp" id="rLaw" list="readList" placeholder="輸入法律或命令名稱，例如：民法、勞動基準法施行細則" style="flex:1 1 300px">
+        <datalist id="lawList"></datalist><datalist id="readList"></datalist>
         <input class="inp" id="rFind" placeholder="本法內搜尋" style="flex:0 1 200px">
         <input class="inp" id="rNo" placeholder="跳到第幾條" style="width:130px">
         <button class="btn gold" id="rGo">開啟</button>
@@ -295,7 +298,7 @@ footer{color:var(--dim);font-size:12px;margin-top:30px}
       <div class="box">
         <textarea class="inp" id="aiQ" placeholder="例如：公司可以因為員工懷孕就調降薪水嗎？"></textarea>
         <div class="row" style="margin-top:10px">
-          <label class="chk">限定法規 <input class="inp" id="aiLaw" list="lawList" placeholder="不限" style="padding:6px 12px;width:220px"></label>
+          <label class="chk">限定法規 <input class="inp" id="aiLaw" list="readList" placeholder="不限" style="padding:6px 12px;width:220px"></label>
           <button class="btn gold" id="aiGo" style="margin-left:auto">找相關條文</button>
           <button class="btn teal" id="aiCopy">複製 AI 提示詞</button>
         </div>
@@ -362,15 +365,75 @@ function setData(d){
     if (!outR[f].has(t)) outR[f].set(t, []); outR[f].get(t).push(ai);
     if (!inR[t].has(f)) inR[t].set(f, []); inR[t].get(f).push(ai);
   }
-  const nA = D.laws.reduce((s, l) => s + l.nA, 0);
-  $('#pillTxt').textContent = `已載入法規 ${fmt(D.laws.length)} 部 · 條文 ${fmt(nA)} 條`;
-  $('#pillDate').textContent = D.upd || '—';
-  $('#meta').innerHTML = `資料：<b>${esc(D.file || 'ChLaw.json')}</b><br>法規 <b>${fmt(D.laws.length)}</b> 部 · 條文 <b>${fmt(nA)}</b> 條<br>更新：${esc(D.upd || '—')}`;
-  $('#lawList').innerHTML = D.laws.filter(l => !isAb(l)).map(l => `<option value="${esc(l.n)}">`).join('');
-  const ag = {}; D.laws.forEach(l => ag[l.g] = (ag[l.g] || 0) + 1);
-  $('#qAgency').innerHTML = '<option value="">全部主管機關</option>' + Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([g,n]) => `<option value="${esc(g)}">${esc(g)}（${n}）</option>`).join('');
-  statsDone = false; refreshBadges();
+  ordBase = D.laws.length; ordIn = D.laws.map(() => new Map()); ordOut = new Map(); partState.clear();
+  addOrders();
+  refreshCounts(); statsDone = false; refreshBadges();
 }
+// 左側資訊、頂端狀態列、下拉選單：依目前載入的法律（與命令）重算
+function refreshCounts(){
+  const laws = D.laws.filter(l => !isOrd(l)), ords = D.laws.filter(isOrd);
+  const nA = D.laws.reduce((s, l) => s + l.nA, 0);
+  $('#pillTxt').textContent = `已載入法律 ${fmt(laws.length)} 部${ords.length ? ` · 命令 ${fmt(ords.length)} 部` : ''} · 條文 ${fmt(nA)} 條`;
+  $('#pillDate').textContent = D.upd || '—';
+  $('#meta').innerHTML = `資料：<b>${esc(D.file || 'ChLaw.json')}</b><br>法律 <b>${fmt(laws.length)}</b> 部${ords.length ? ` · 命令 <b>${fmt(ords.length)}</b> 部` : ''}<br>條文 <b>${fmt(nA)}</b> 條<br>法律資料：${esc(D.upd || '—')}${ORD ? `<br>命令資料：${esc(ORD.upd || '—')}` : ''}`;
+  $('#lawList').innerHTML = laws.filter(l => !isAb(l)).map(l => `<option value="${esc(l.n)}">`).join('');
+  $('#readList').innerHTML = D.laws.filter(l => !isAb(l)).map(l => `<option value="${esc(l.n)}">`).join('');
+  // 只算現行法規（已廢止的不算進括號裡的數字）
+  const ag = {}; D.laws.forEach(l => { if (!isAb(l)) ag[l.g] = (ag[l.g] || 0) + 1; });
+  const sel = $('#qAgency').value;
+  $('#qAgency').innerHTML = '<option value="">全部主管機關</option>' + Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([g,n]) => `<option value="${esc(g)}">${esc(g)}（${n}）</option>`).join('');
+  $('#qAgency').value = sel;
+}
+
+/* ================= 命令：清單先載入，條文依主管機關分檔、用到才下載 ================= */
+let ORD = null;              // orders/index.json.gz 的內容
+let ordBase = 0;             // 第一部命令在 D.laws 裡的位置
+let ordIn = [];              // ordIn[法律]: Map(命令 → [命令的條文序號])，提及這部法律的命令
+let ordOut = new Map();      // 命令 → Map(法律 → [條文序號])，這部命令提及的法律
+const partState = new Map(); // 分檔序號 → 下載中或已完成的 Promise
+const isOrd = l => l.lv === '命令';
+const fmtMB = b => (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + ' MB';
+async function loadOrders(){
+  try {
+    const r = await fetch('orders/index.json.gz');
+    if (!r.ok) return; // 沒有命令資料時，網站照舊只有法律
+    ORD = JSON.parse(await gunzip(await r.arrayBuffer()));
+    if (addOrders()) { refreshCounts(); statsDone = false; if (cur === 'favs') renderFavs(); if (cur === 'cmp') renderCmp(); if (cur === 'stats') renderStats(); }
+  } catch (err) { console.warn('命令資料載入失敗', err); }
+}
+function addOrders(){
+  if (!ORD || !D || D.laws.some(isOrd)) return false;
+  ordBase = D.laws.length;
+  ORD.o.forEach(([n, c, m, e, u, en, ab, nA, p], k) => {
+    const l = { n, lv: '命令', c, m, e, u, en, ab, h: '', f: '', a: null, nA, p, i: ordBase + k };
+    l.g = agencyOf(l); D.laws.push(l); outR.push(new Map()); inR.push(new Map());
+    if (!byName.has(n)) byName.set(n, l.i);
+  });
+  for (const [k, ai, j] of ORD.lr) {
+    const li = byName.get(ORD.ln[j]); if (li === undefined || isOrd(D.laws[li])) continue;
+    const oi = ordBase + k;
+    if (!ordIn[li].has(oi)) ordIn[li].set(oi, []); ordIn[li].get(oi).push(ai);
+    if (!ordOut.has(oi)) ordOut.set(oi, new Map()); const m = ordOut.get(oi); if (!m.has(li)) m.set(li, []); m.get(li).push(ai);
+  }
+  return true;
+}
+const partURL = p => `orders/p${String(p).padStart(3, '0')}.json.gz`;
+function loadPart(p){
+  if (partState.has(p)) return partState.get(p);
+  const base = ordBase, laws = D.laws;
+  const pr = fetch(partURL(p)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(buf => gunzip(buf)).then(txt => { const j = JSON.parse(txt); j.ids.forEach((k, x) => { const l = laws[base + k]; if (l && isOrd(l)) [l.h, l.f, l.a] = j.d[x]; }); })
+    .catch(err => { partState.delete(p); throw err; });
+  partState.set(p, pr); return pr;
+}
+// 確保這些命令的條文已下載；onProgress(已完成, 總數)
+async function ensureParts(parts, onProgress){
+  parts = [...new Set(parts)]; let done = 0;
+  await Promise.all(parts.map(p => loadPart(p).then(() => { done++; if (onProgress) onProgress(done, parts.length); })));
+}
+const missingParts = lis => lis.map(li => D.laws[li]).filter(l => l && isOrd(l) && !l.a).map(l => l.p);
+const ensureLaws = (lis, onProgress) => ensureParts(missingParts(lis), onProgress);
+const partsBytes = parts => [...new Set(parts)].reduce((s, p) => s + (ORD.parts[p] || 0), 0);
 
 // 使用者自行載入官方 ChLaw.json（或本站的 laws.json.gz）時，在瀏覽器裡重算引用關係與關鍵詞
 function buildFromRaw(raw){
@@ -406,6 +469,7 @@ $('#fileIn').onchange = async e => {
     const txt = (await gunzip(await f.arrayBuffer())).replace(/^﻿/, '');
     const j = JSON.parse(txt);
     let d;
+    if (j.Laws && /order/i.test(f.name)) throw new Error('這是命令資料檔（ChOrder.json）。這裡請載入法律的 ChLaw.json；命令資料會隨網站更新');
     if (j.Laws) { $('#loadmsg').textContent = '正在分析引用關係與關鍵詞（約 10 秒）…'; await new Promise(r => setTimeout(r, 50)); d = buildFromRaw(j); }
     else if (j.laws && j.refs) d = j;
     else throw new Error('看不懂這個檔案的格式，請用法務部開放資料的 ChLaw.json');
@@ -416,7 +480,8 @@ $('#fileIn').onchange = async e => {
 
 /* ================= 共用：條文卡片 ================= */
 const artKey = (li, ai) => D.laws[li].n + '|' + D.laws[li].a[ai][1];
-function findKey(k){const p=k.lastIndexOf('|');const li=byName.get(k.slice(0,p));if(li===undefined)return null;const ai=D.laws[li].a.findIndex(a=>a[1]===k.slice(p+1));return ai<0?null:[li,ai]}
+function findKey(k){const p=k.lastIndexOf('|');const li=byName.get(k.slice(0,p));if(li===undefined||!D.laws[li].a)return null;const ai=D.laws[li].a.findIndex(a=>a[1]===k.slice(p+1));return ai<0?null:[li,ai]}
+const keyLaws = keys => keys.map(k => byName.get(k.slice(0, k.lastIndexOf('|')))).filter(li => li !== undefined);
 function hlText(t, words){
   let h = esc(t); const ws = (words||[]).filter(Boolean).map(w => esc(w)).sort((a,b)=>b.length-a.length);
   if (!ws.length) return h;
@@ -427,7 +492,7 @@ function artCard(li, ai, words, opts={}){
   const l = D.laws[li], a = l.a[ai], k = artKey(li, ai);
   const fav = favs.includes(k), cm = cmps.includes(k);
   return `<div class="art" data-li="${li}" data-ai="${ai}" ${opts.id?`id="${opts.id}"`:''}>
-    <div class="ah"><span class="ln" data-act="open">${opts.noName?'':esc(l.n)+' '}<b>${esc(a[1])}</b></span>${isAb(l)?'<span class="dim">（已廢止）</span>':''}
+    <div class="ah"><span class="ln" data-act="open">${opts.noName?'':esc(l.n)+' '}<b>${esc(a[1])}</b></span>${isOrd(l)&&!opts.noName?'<span class="lvt">命令</span>':''}${isAb(l)?'<span class="dim">（已廢止）</span>':''}
     <span class="tools"><button data-act="fav" class="${fav?'on':''}" title="收藏">${fav?'★':'☆'}</button><button data-act="cmp" class="${cm?'on':''}" title="加入比較">▣</button><button data-act="say" title="朗讀">▶</button><button data-act="ai" title="問 AI 助理">✦</button></span></div>
     <div class="ac">${hlText(a[2], words)}</div></div>`;
 }
@@ -461,34 +526,56 @@ const THEMES = ['', 'paper', 'navy'];
 function setTheme(t){ document.documentElement.dataset.theme = t; LS.set('theme', t); }
 setTheme(LS.get('theme', ''));
 $('#themeBtn').onclick = $('#themeBtn2').onclick = () => { const i = THEMES.indexOf(document.documentElement.dataset.theme || ''); setTheme(THEMES[(i + 1) % THEMES.length]); };
-$('#clearBtn').onclick = () => { ['#q','#rFind','#rNo','#aiQ','#aiLaw'].forEach(s => $(s).value = ''); $('#qScope').value = 'all'; $('#qAgency').value = ''; $('#qAb').checked = false; $('#sOut').innerHTML = ''; $('#aiOut').innerHTML = ''; aiContext = null; $('#aiCtx').textContent = ''; toast('已清除查詢條件'); };
+$('#clearBtn').onclick = () => { ['#q','#rFind','#rNo','#aiQ','#aiLaw'].forEach(s => $(s).value = ''); $('#qScope').value = 'all'; $('#qLevel').value = ''; $('#qAgency').value = ''; $('#qAb').checked = false; $('#sOut').innerHTML = ''; $('#aiOut').innerHTML = ''; aiContext = null; $('#aiCtx').textContent = ''; toast('已清除查詢條件'); };
 
 /* ================= 法規查詢 ================= */
-let sRes = null;
-function doSearch(){
+let sRes = null, sReq = 0;
+const AUTO_BYTES = 2.5e6; // 要下載的命令條文在這個大小以內就自動下載，超過才問
+const ordNeed = (ab, ag) => D.laws.filter(l => isOrd(l) && !l.a && (ab || !isAb(l)) && (!ag || l.g === ag)).map(l => l.p);
+async function doSearch(){
   const q = $('#q').value.trim(); const words = q.split(/\s+/).filter(Boolean);
   if (!words.length) { $('#sOut').innerHTML = ''; return; }
-  const scope = $('#qScope').value, ag = $('#qAgency').value, ab = $('#qAb').checked;
+  const scope = $('#qScope').value, ag = $('#qAgency').value, ab = $('#qAb').checked, lev = $('#qLevel').value;
+  const req = ++sReq;
+  if (ORD && scope !== 'name' && lev !== 'law') {
+    const need = ordNeed(ab, ag);
+    if (need.length && partsBytes(need) <= AUTO_BYTES) {
+      $('#sOut').innerHTML = '<div class="hint" style="margin-top:14px">正在下載命令條文…</div>';
+      try { await ensureParts(need); } catch (err) { toast('部分命令條文下載失敗'); }
+      if (req !== sReq) return;
+    }
+  }
   const t0 = performance.now();
   const lawHits = [], arts = [];
   D.laws.forEach((l, li) => {
     if (!ab && isAb(l)) return; if (ag && l.g !== ag) return;
+    if (lev === 'law' && isOrd(l)) return; if (lev === 'ord' && !isOrd(l)) return;
     const nameHit = words.every(w => l.n.includes(w));
     if (nameHit && scope !== 'art') lawHits.push(li);
-    if (scope === 'name') return;
+    if (scope === 'name' || !l.a) return;
     l.a.forEach((a, ai) => { if (a[0] === 'A' && words.every(w => a[2].includes(w) || l.n.includes(w)) && words.some(w => a[2].includes(w))) arts.push([li, ai]); });
   });
-  lawHits.sort((a, b) => D.laws[a].n.length - D.laws[b].n.length);
+  lawHits.sort((a, b) => isOrd(D.laws[a]) - isOrd(D.laws[b]) || D.laws[a].n.length - D.laws[b].n.length);
   // 條文排序：命中次數多、法規名稱也命中者在前
   const score = ([li, ai]) => words.reduce((s, w) => s + D.laws[li].a[ai][2].split(w).length - 1 + (D.laws[li].n.includes(w) ? 3 : 0), 0);
   arts.sort((x, y) => score(y) - score(x));
   sRes = { words, arts, shown: 0 };
   const ms = Math.round(performance.now() - t0);
-  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">找到法規 ${fmt(lawHits.length)} 部、條文 ${fmt(arts.length)} 條（${ms} ms）</div>` +
-    (lawHits.length ? `<div class="lawchips">${lawHits.slice(0, 60).map(li => `<button class="chip" data-law="${li}">${esc(D.laws[li].n)}<span class="dim">${D.laws[li].nA} 條</span></button>`).join('')}${lawHits.length>60?'<span class="hint">…</span>':''}</div>` : '') +
+  const nOrdHit = lawHits.filter(li => isOrd(D.laws[li])).length, nOrdArt = arts.filter(([li]) => isOrd(D.laws[li])).length;
+  const pending = ORD && scope !== 'name' && lev !== 'law' ? ordNeed(ab, ag) : [];
+  const chip = li => { const l = D.laws[li]; return `<button class="chip" data-law="${li}">${esc(l.n)}${isOrd(l) ? '<span class="lvt">命令</span>' : ''}<span class="dim">${l.nA} 條</span></button>`; };
+  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">找到法律 ${fmt(lawHits.length - nOrdHit)} 部${ORD ? `、命令 ${fmt(nOrdHit)} 部` : ''}；條文 ${fmt(arts.length)} 條${nOrdArt ? `（其中命令 ${fmt(nOrdArt)} 條）` : ''}（${ms} ms）</div>` +
+    (pending.length ? `<div class="ordbar"><span>還有 ${fmt(pending.length)} 部命令的條文沒有下載，所以還沒搜尋到。${ag ? '' : '先選主管機關，可以只下載該機關的命令。'}</span><button class="btn sm teal" id="sOrdDl">下載命令條文一併搜尋（約 ${fmtMB(partsBytes(pending))}）</button></div>` : '') +
+    (lawHits.length ? `<div class="lawchips">${lawHits.slice(0, 60).map(chip).join('')}${lawHits.length>60?'<span class="hint">…</span>':''}</div>` : '') +
     `<div class="list" id="sList"></div><button class="btn more" id="sMore" style="display:none">顯示更多</button>` +
     (!arts.length && !lawHits.length ? '<div class="empty">沒有找到，換個關鍵字或勾選「含已廢止」試試。</div>' : '');
   moreResults();
+}
+async function dlOrdersAndSearch(btn){
+  const need = ordNeed($('#qAb').checked, $('#qAgency').value); btn.disabled = true;
+  try { await ensureParts(need, (d, n) => { btn.textContent = `下載中… ${d} / ${n}`; }); }
+  catch (err) { toast('部分命令條文下載失敗，可以再按一次重試'); }
+  doSearch();
 }
 function moreResults(){
   const n = sRes.shown, list = $('#sList'); if (!list) return;
@@ -498,7 +585,7 @@ function moreResults(){
   $('#sMore').textContent = `顯示更多（還有 ${fmt(sRes.arts.length - sRes.shown)} 條）`;
 }
 $('#qGo').onclick = doSearch; $('#q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
-$('#sOut').addEventListener('click', e => { if (e.target.id === 'sMore') moreResults(); const c = e.target.closest('[data-law]'); if (c) openLaw(+c.dataset.law); });
+$('#sOut').addEventListener('click', e => { if (e.target.id === 'sMore') moreResults(); if (e.target.id === 'sOrdDl') { dlOrdersAndSearch(e.target); return; } const c = e.target.closest('[data-law]'); if (c) openLaw(+c.dataset.law); });
 function searchFor(w){ $('#q').value = w; $('#qScope').value = 'all'; show('search'); doSearch(); }
 
 /* ================= 法規閱讀 ================= */
@@ -506,6 +593,13 @@ let readLaw = null;
 function openLaw(li, ai){ show('read'); $('#rLaw').value = D.laws[li].n; renderLaw(li, ai); }
 function renderLaw(li, focusAi){
   readLaw = li; const l = D.laws[li], fw = $('#rFind').value.trim();
+  if (!l.a) { // 命令條文還沒下載
+    $('#rOut').innerHTML = `<div class="hint" style="margin-top:14px">正在下載「${esc(l.n)}」的條文…</div>`;
+    ensureLaws([li]).then(() => { if (readLaw === li) renderLaw(li, focusAi); },
+      () => { if (readLaw === li) $('#rOut').innerHTML = `<div class="empty">「${esc(l.n)}」的條文下載失敗，請檢查網路後再按「前往」。<br><a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">到全國法規資料庫看原文 ↗</a></div>`; });
+    return;
+  }
+  const ord = isOrd(l);
   const dt = s => s && s.length === 8 ? `${s.slice(0,4)}/${s.slice(4,6)}/${s.slice(6)}` : (s || '—');
   let toc = '', body = '';
   l.a.forEach((a, ai) => {
@@ -513,15 +607,21 @@ function renderLaw(li, focusAi){
     else if (!fw || a[2].includes(fw)) body += artCard(li, ai, fw ? [fw] : [], { id: 'r-' + ai, noName: true });
   });
   const nOut = outR[li].size, nIn = inR[li].size;
+  // 命令與法律的連結：法律頁列出提及本法的命令；命令頁列出它提及的法律
+  const rel = ord ? [...(ordOut.get(li) || new Map()).keys()] : [...(ordIn[li] || new Map()).keys()];
+  rel.sort((a, b) => isAb(D.laws[a]) - isAb(D.laws[b]) || D.laws[a].n.localeCompare(D.laws[b].n, 'zh-Hant'));
+  const relBox = rel.length ? `<div class="box" style="margin-top:12px;padding:14px 16px"><div class="hint">${ord ? '本命令提及的法律' : '依據或提及本法的命令'}（${rel.length} 部）</div><div class="lawchips">${rel.slice(0, 150).map(j => `<button class="chip" data-law="${j}">${esc(D.laws[j].n)}${isAb(D.laws[j]) ? '<span class="dim">已廢止</span>' : ''}</button>`).join('')}${rel.length > 150 ? `<span class="hint">…另有 ${rel.length - 150} 部，可用「法規查詢」只搜命令找</span>` : ''}</div></div>` : '';
+  const relKv = ord ? `<span>關聯</span><b>提及法律 ${rel.length} 部</b>` : `<span>關聯</span><b>引用 ${nOut} 部、被 ${nIn} 部引用 <a href="#" id="rGraph">看關聯圖</a>${ORD ? `；相關命令 ${rel.length} 部` : ''}</b>`;
   $('#rOut').innerHTML = `<div class="readgrid"><div class="box toc">${toc ? '<div class="hint" style="padding:0 8px 6px">目錄</div>' + toc : '<div class="hint">本法未分章節</div>'}</div>
     <div><div class="box lawhead"><h4>${esc(l.n)}</h4>${l.en ? `<div class="hint" style="margin-bottom:8px">${esc(l.en)}</div>` : ''}
-      <div class="kv"><span>位階</span><b>${esc(l.lv)}${isAb(l) ? '（已廢止）' : ''}</b><span>類別</span><b>${esc(l.c)}</b><span>修正日期</span><b>${dt(l.m)}</b><span>生效日期</span><b>${dt(l.e)}</b><span>條文</span><b>${l.nA} 條</b><span>關聯</span><b>引用 ${nOut} 部、被 ${nIn} 部引用 <a href="#" id="rGraph">看關聯圖</a></b></div>
+      <div class="kv"><span>位階</span><b>${esc(l.lv)}${isAb(l) ? '（已廢止）' : ''}</b><span>類別</span><b>${esc(l.c)}</b><span>修正日期</span><b>${dt(l.m)}</b><span>生效日期</span><b>${dt(l.e)}</b><span>條文</span><b>${l.nA} 條</b>${relKv}</div>
       ${l.f ? `<details><summary>前言</summary><pre class="hist">${esc(l.f)}</pre></details>` : ''}
       ${l.h ? `<details><summary>沿革</summary><pre class="hist">${esc(l.h)}</pre></details>` : ''}
       ${l.ab ? `<p class="muted">${esc(l.ab)}</p>` : ''}
       <div class="row" style="margin-top:10px"><a class="btn sm" href="${esc(l.u)}" target="_blank" rel="noopener">全國法規資料庫原文 ↗</a></div></div>
+      ${relBox}
       <div class="list">${body || '<div class="empty">本法沒有符合的條文</div>'}</div></div></div>`;
-  $('#rGraph').onclick = e => { e.preventDefault(); show('graph'); $('#gLaw').value = l.n; drawGraph(li); };
+  if ($('#rGraph')) $('#rGraph').onclick = e => { e.preventDefault(); show('graph'); $('#gLaw').value = l.n; drawGraph(li); };
   if (focusAi != null) { const el = document.getElementById('r-' + focusAi); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
   else window.scrollTo(0, 0);
 }
@@ -529,18 +629,20 @@ function readGo(){
   const li = byName.get($('#rLaw').value.trim());
   if (li === undefined) { const cand = D.laws.find(l => l.n.includes($('#rLaw').value.trim())); if (!cand || !$('#rLaw').value.trim()) { toast('找不到這部法規'); return; } $('#rLaw').value = cand.n; return readGo(); }
   let ai = null; const no = $('#rNo').value.trim();
+  if (no && !D.laws[li].a) { renderLaw(li); ensureLaws([li]).then(() => { if (readLaw === li) readGo(); }, () => {}); return; }
   if (no) { const want = '第' + no.replace(/^第|條$/g, '').replace(/之/g, '-') + '條'; ai = D.laws[li].a.findIndex(a => a[1] === want); if (ai < 0) { toast('本法沒有' + want); ai = null; } }
   renderLaw(li, ai);
 }
 $('#rGo').onclick = readGo; ['#rLaw','#rNo','#rFind'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter') readGo(); });
-$('#rOut').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); document.getElementById('r-' + a.dataset.go).scrollIntoView({ behavior: 'smooth' }); } });
+$('#rOut').addEventListener('click', e => { const c = e.target.closest('.chip[data-law]'); if (c) { openLaw(+c.dataset.law); return; } const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); document.getElementById('r-' + a.dataset.go).scrollIntoView({ behavior: 'smooth' }); } });
 
 /* ================= 收藏、比較 ================= */
-function renderFavs(){
+function renderFavs(tried){
+  if (!tried && missingParts(keyLaws(favs)).length) { $('#favOut').innerHTML = '<div class="hint">正在下載收藏中命令的條文…</div>'; ensureLaws(keyLaws(favs)).then(() => renderFavs(true), () => renderFavs(true)); return; }
   const items = favs.map(findKey);
   $('#favOut').innerHTML = favs.length ? items.map((p, i) => p ? artCard(p[0], p[1]) : `<div class="art muted">（目前資料中找不到：${esc(favs[i])}）</div>`).join('') : '<div class="empty">還沒有收藏的條文</div>';
 }
-$('#favCopy').onclick = () => { const t = favs.map(findKey).filter(Boolean).map(([li, ai]) => `${D.laws[li].n} ${D.laws[li].a[ai][1]}\n${D.laws[li].a[ai][2]}`).join('\n\n'); copy(t); };
+$('#favCopy').onclick = async () => { await ensureLaws(keyLaws(favs)).catch(() => {}); const t = favs.map(findKey).filter(Boolean).map(([li, ai]) => `${D.laws[li].n} ${D.laws[li].a[ai][1]}\n${D.laws[li].a[ai][2]}`).join('\n\n'); copy(t); };
 $('#favClear').onclick = () => { if (favs.length && confirm('確定清空全部收藏？')) { favs = []; LS.set('favs', favs); refreshBadges(); renderFavs(); } };
 function diffHTML(a, b){
   // 逐字 LCS 差異（長度過長時改為不比對）
@@ -553,7 +655,8 @@ function diffHTML(a, b){
   while (i < n) A = push(A, 'del', a[i++]); while (j < m) B = push(B, 'ins', b[j++]);
   return [A.replace(/<\/del><del>/g, ''), B.replace(/<\/ins><ins>/g, '')];
 }
-function renderCmp(){
+function renderCmp(tried){
+  if (!tried && missingParts(keyLaws(cmps)).length) { $('#cmpOut').innerHTML = '<div class="hint">正在下載比較中命令的條文…</div>'; ensureLaws(keyLaws(cmps)).then(() => renderCmp(true), () => renderCmp(true)); return; }
   const items = cmps.map(findKey).filter(Boolean);
   if (!items.length) { $('#cmpOut').innerHTML = '<div class="empty">還沒有加入比較的條文</div>'; return; }
   let html = items.map(p => artCard(p[0], p[1]));
@@ -564,7 +667,7 @@ function renderCmp(){
   $('#cmpOut').innerHTML = html.join('');
 }
 $('#cmpClear').onclick = () => { cmps = []; LS.set('cmps', cmps); refreshBadges(); renderCmp(); };
-$('#cmpDiff').onchange = renderCmp;
+$('#cmpDiff').onchange = () => renderCmp();
 function copy(t){ navigator.clipboard.writeText(t).then(() => toast('已複製'), () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }); }
 
 /* ================= 資料統計 ================= */
@@ -572,7 +675,8 @@ let statsDone = false;
 function bars(entries, max, onclick){ return entries.map(([k, v]) => `<div class="bar" ${onclick ? `data-${onclick}="${esc(k)}"` : ''} title="${esc(k)}：${fmt(v)}"><span class="lbl">${esc(k)}</span><span class="trk"><span class="fil" style="display:block;width:${(v / max * 100).toFixed(1)}%"></span></span><span class="num">${fmt(v)}</span></div>`).join(''); }
 function renderStats(){
   if (statsDone) return; statsDone = true;
-  const cur = D.laws.filter(l => !isAb(l)), nArt = cur.reduce((s, l) => s + l.nA, 0);
+  const laws = D.laws.filter(l => !isOrd(l)), cur = laws.filter(l => !isAb(l)), nArt = cur.reduce((s, l) => s + l.nA, 0);
+  const ords = D.laws.filter(isOrd), curOrd = ords.filter(l => !isAb(l));
   const ag = {}; cur.forEach(l => ag[l.g] = (ag[l.g] || 0) + 1);
   const agE = Object.entries(ag).sort((a, b) => b[1] - a[1]).slice(0, 18);
   const yr = {}; cur.forEach(l => { const y = +(l.m || '').slice(0, 4); if (y) yr[y] = (yr[y] || 0) + 1; });
@@ -583,7 +687,8 @@ function renderStats(){
   const big = cur.map(l => [l.n, l.nA]).sort((a, b) => b[1] - a[1]).slice(0, 15);
   $('#stOut').innerHTML = `<div class="kpis">
     <div class="kpi"><div class="v">${fmt(cur.length)}</div><div class="k">現行法律（含憲法）</div></div>
-    <div class="kpi"><div class="v">${fmt(D.laws.length - cur.length)}</div><div class="k">已廢止法規</div></div>
+    <div class="kpi"><div class="v">${fmt(laws.length - cur.length)}</div><div class="k">已廢止法律</div></div>
+    ${ords.length ? `<div class="kpi"><div class="v">${fmt(curOrd.length)}</div><div class="k">現行命令（另有已廢止 ${fmt(ords.length - curOrd.length)} 部）</div></div>` : ''}
     <div class="kpi"><div class="v">${fmt(nArt)}</div><div class="k">現行條文數</div></div>
     <div class="kpi"><div class="v">${fmt(D.refs.length)}</div><div class="k">條文中提及其他法規次數</div></div>
     <div class="kpi"><div class="v">${fmt(Object.keys(ag).length)}</div><div class="k">主管機關</div></div></div>
@@ -600,8 +705,10 @@ $('#stOut').addEventListener('click', e => {
   const a = e.target.closest('[data-ag]'); if (a) { $('#q').value = ''; $('#qAgency').value = a.dataset.ag; $('#qScope').value = 'name'; show('search'); listAgency(a.dataset.ag); return; }
   const b = e.target.closest('[data-law]'); if (b) { const li = byName.get(b.dataset.law); show('graph'); $('#gLaw').value = b.dataset.law; drawGraph(li); }
 });
-function listAgency(g){ const ls = D.laws.filter(l => l.g === g && !isAb(l)).sort((a, b) => b.nA - a.nA);
-  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">${esc(g)}主管的現行法律 ${ls.length} 部</div><div class="lawchips">${ls.map(l => `<button class="chip" data-law="${l.i}">${esc(l.n)}<span class="dim">${l.nA} 條</span></button>`).join('')}</div>`; }
+function listAgency(g){ const ls = D.laws.filter(l => l.g === g && !isAb(l) && !isOrd(l)).sort((a, b) => b.nA - a.nA);
+  const os = D.laws.filter(l => l.g === g && !isAb(l) && isOrd(l)).sort((a, b) => a.n.localeCompare(b.n, 'zh-Hant'));
+  $('#sOut').innerHTML = `<div class="hint" style="margin-top:14px">${esc(g)}主管的現行法律 ${ls.length} 部</div><div class="lawchips">${ls.map(l => `<button class="chip" data-law="${l.i}">${esc(l.n)}<span class="dim">${l.nA} 條</span></button>`).join('')}</div>` +
+    (os.length ? `<div class="hint" style="margin-top:14px">${esc(g)}主管的現行命令 ${os.length} 部${os.length > 300 ? '（先列 300 部，可用「法規查詢」搜名稱）' : ''}</div><div class="lawchips">${os.slice(0, 300).map(l => `<button class="chip" data-law="${l.i}">${esc(l.n)}<span class="lvt">命令</span><span class="dim">${l.nA} 條</span></button>`).join('')}</div>` : ''); }
 
 /* ================= 法規關聯圖 ================= */
 const PAL = ['#5fb3a6','#e6b04f','#7f8ff0','#e0716e','#8fcf6a','#b98be6','#5aa8d8','#e889b8','#c9a26b','#6fd0c0','#d7d36b','#9aa7b4'];
@@ -609,6 +716,7 @@ const gState = { center: null, nodes: [], edges: [], k: 1, tx: 0, ty: 0, sel: nu
 const svg = $('#gsvg'), gview = $('#gview'), NS = 'http://www.w3.org/2000/svg';
 function drawGraph(center){
   if (center == null || center < 0) return;
+  if (isOrd(D.laws[center])) { toast('關聯圖只畫法律之間的引用；命令請到「法規閱讀」看它提及的法律'); return; }
   gState.center = center; $('#gLaw').value = D.laws[center].n;
   const dir = $('#gDir').value, depth = +$('#gDepth').value;
   const nodes = new Map([[center, { id: center, d: 0 }]]), edges = new Map();
@@ -715,7 +823,7 @@ const fitGraph = () => { const ns = gState.nodes; if (!ns.length) return; const 
   const x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60, y0 = Math.min(...ys) - 50, y1 = Math.max(...ys) + 60, W = svg.clientWidth, H = svg.clientHeight;
   const k = Math.min(1.3, W / (x1 - x0), H / (y1 - y0)); gState.k = k; gState.tx = (W - (x0 + x1) * k) / 2; gState.ty = (H - (y0 + y1) * k) / 2; paint(); };
 $('#gFit').onclick = fitGraph;
-$('#gGo').onclick = () => { const v = $('#gLaw').value.trim(); let li = byName.get(v); if (li === undefined) { const c = D.laws.find(l => !isAb(l) && l.n.includes(v)); if (!c || !v) { toast('找不到這部法規'); return; } li = c.i; } drawGraph(li); };
+$('#gGo').onclick = () => { const v = $('#gLaw').value.trim(); let li = byName.get(v); if (li === undefined) { const c = D.laws.find(l => !isAb(l) && !isOrd(l) && l.n.includes(v)); if (!c || !v) { toast('找不到這部法規'); return; } li = c.i; } drawGraph(li); };
 $('#gLaw').onkeydown = e => { if (e.key === 'Enter') $('#gGo').click(); };
 $('#gDir').onchange = $('#gDepth').onchange = () => drawGraph(gState.center);
 $('#gGroup').onchange = () => renderGraphDom();
@@ -771,15 +879,16 @@ const SYN = { '公司':['雇主'],'老闆':['雇主'],'員工':['受僱者','勞
 function aiSearch(){
   const q = $('#aiQ').value.trim(); if (!q) { toast('請先輸入問題'); return; }
   const lim = byName.get($('#aiLaw').value.trim());
+  if (lim !== undefined && !D.laws[lim].a) { $('#aiOut').innerHTML = '<div class="hint">正在下載這部命令的條文…</div>'; ensureLaws([lim]).then(aiSearch, () => toast('命令條文下載失敗')); return; }
   const terms = new Map(); // 詞 → 權重
   for (const seg of q.match(/[\u4e00-\u9fff]+/g) || []) for (let i = 0; i + 2 <= seg.length; i++) { const g = seg.slice(i, i + 2); if (!QSTOP.has(g[0]) && !QSTOP.has(g[1])) terms.set(g, 1); }
   (q.match(/[A-Za-z0-9]{2,}/g) || []).forEach(w => terms.set(w, 1));
   for (const [k, vs] of Object.entries(SYN)) if (q.includes(k)) vs.forEach(v => { if (!terms.has(v)) terms.set(v, 0.9); });
   const G = [...terms.keys()], Wt = [...terms.values()]; if (!G.length) { toast('問題裡找不到可用的關鍵詞'); return; }
   const df = new Array(G.length).fill(0), cand = [];
-  D.laws.forEach((l, li) => { if (isAb(l) || (lim !== undefined && li !== lim)) return;
+  D.laws.forEach((l, li) => { if (isAb(l) || !l.a || (lim !== undefined && li !== lim)) return;
     l.a.forEach((a, ai) => { if (a[0] !== 'A') return; let hit = null; for (let k = 0; k < G.length; k++) if (a[2].includes(G[k])) { (hit ||= []).push(k); df[k]++; } if (hit) cand.push([li, ai, hit]); }); });
-  const N = D.laws.reduce((s, l) => s + l.nA, 0);
+  const N = D.laws.reduce((s, l) => s + (l.a ? l.nA : 0), 0);
   const idf = df.map((d, k) => Wt[k] * Math.log(1 + N / (1 + d)) ** 1.6);
   // 法規層級的相關度：這部法規的條文一共命中了哪些不同的詞
   const lawHit = new Map(); cand.forEach(([li, , hit]) => { if (!lawHit.has(li)) lawHit.set(li, new Set()); hit.forEach(k => lawHit.get(li).add(k)); });
@@ -795,7 +904,7 @@ $('#aiCopy').onclick = () => {
   if (!aiHits.length && !aiContext) aiSearch();
   const list = []; if (aiContext) list.push(aiContext); aiHits.forEach(([li, ai]) => { if (!list.some(x => x[0] === li && x[1] === ai)) list.push([li, ai]); });
   const arts = list.map(([li, ai]) => `【${D.laws[li].n} ${D.laws[li].a[ai][1]}】\n${D.laws[li].a[ai][2]}`).join('\n\n');
-  copy(`你是熟悉中華民國（臺灣）法規的助理。請根據下列條文回答問題；引用時註明法規名稱與條號，條文不足以判斷時請直接說明，並提醒我必要時諮詢律師。\n\n問題：${q}\n\n參考條文（資料來源：全國法規資料庫，更新日 ${D.upd}）：\n${arts}`);
+  copy(`你是熟悉中華民國（臺灣）法規的助理。請根據下列條文回答問題；引用時註明法規名稱與條號，條文不足以判斷時請直接說明，並提醒我必要時諮詢律師。\n\n問題：${q}\n\n參考條文（資料來源：全國法規資料庫，法律更新日 ${D.upd}${ORD ? `、命令更新日 ${ORD.upd}` : ''}）：\n${arts}`);
 };
 
 /* ================= 官網 ================= */
@@ -804,7 +913,7 @@ function renderOfficial(){
   $('#offOut').innerHTML = `<div class="list" style="margin-top:0">
     ${l ? `<div class="art"><div class="ah"><b>目前查看的法規：${esc(l.n)}</b></div><a class="btn gold" href="${esc(l.u)}" target="_blank" rel="noopener">在全國法規資料庫開啟 ↗</a></div>` : ''}
     <div class="art"><div class="ah"><b>全國法規資料庫</b></div><div class="ac">法務部建置，收錄中央法規、法規命令與行政規則，含英譯法規。</div><a class="btn" href="https://law.moj.gov.tw/" target="_blank" rel="noopener">law.moj.gov.tw ↗</a></div>
-    <div class="art"><div class="ah"><b>開放資料下載</b></div><div class="ac">本站用的 ChLaw.json 可在這裡下載；下載後按左側「載入法規資料」即可換成最新版本。</div><a class="btn" href="https://law.moj.gov.tw/api/swagger/ui/index" target="_blank" rel="noopener">法規資料 API 說明 ↗</a></div>
+    <div class="art"><div class="ah"><b>開放資料下載</b></div><div class="ac">本站的法律資料來自 ChLaw.json，命令資料來自 ChOrder.json，都可在這裡下載。下載 ChLaw.json 後按左側「載入法規資料」可換成最新的法律；命令資料會隨網站更新。</div><a class="btn" href="https://law.moj.gov.tw/api/swagger/ui/index" target="_blank" rel="noopener">法規資料 API 說明 ↗</a></div>
     <div class="art"><div class="ah"><b>司法院法學資料檢索系統</b></div><div class="ac">查判決、解釋、憲法法庭裁判。</div><a class="btn" href="https://judgment.judicial.gov.tw/" target="_blank" rel="noopener">judgment.judicial.gov.tw ↗</a></div>
   </div>`;
 }
@@ -812,6 +921,7 @@ function renderOfficial(){
 /* ================= 啟動 ================= */
 loadDefault().then(() => {
   $('#loading').style.display = 'none';
+  loadOrders(); // 命令清單在背景載入，不擋住畫面
   const v = location.hash.slice(1); if (['search','read','favs','cmp','stats','graph','ai','official'].includes(v)) show(v);
 }).catch(err => {
   $('#loadmsg').innerHTML = `無法載入內建資料（${esc(err.message)}）。<br>若是直接用檔案開啟，請改用網址開啟，或按下方按鈕自行載入 ChLaw.json。<br><br><button class="btn gold" onclick="document.getElementById('fileIn').click()">載入法規資料</button>`;
