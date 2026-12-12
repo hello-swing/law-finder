@@ -1,0 +1,59 @@
+# 從全國法規資料庫開放資料下載最新的法律（ChLaw）與命令（ChOrder），
+# 重新產生 laws.json.gz 與 orders/，有變更才提交回目前的分支。
+name: 更新法規資料
+
+on:
+  workflow_dispatch:        # 在 Actions 頁面按「Run workflow」手動更新
+  push:                     # 資料處理程式或本流程有改動時，自動重建一次資料
+    paths:
+      - build_data.js
+      - .github/workflows/update-data.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 下載全國法規資料庫開放資料
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/moj && cd /tmp/moj
+          for kind in law order; do
+            curl -fSL --retry 5 --retry-delay 20 --retry-all-errors --max-time 900 \
+              -o "$kind.zip" "https://law.moj.gov.tw/api/ch/$kind/json"
+            mkdir -p "$kind" && unzip -q -o "$kind.zip" -d "$kind"
+          done
+          ls -lR /tmp/moj
+
+      - name: 產生網站資料
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          set -euo pipefail
+          LAW=$(find /tmp/moj/law -iname '*.json' | head -n 1)
+          ORD=$(find /tmp/moj/order -iname '*.json' | head -n 1)
+          test -n "$LAW" && test -n "$ORD"
+          node build_data.js "$LAW" "$ORD"
+
+      - name: 有變更才提交
+        run: |
+          set -euo pipefail
+          git add laws.json.gz orders
+          if git diff --cached --quiet; then echo "資料沒有變更"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "更新法規資料（全國法規資料庫，$(date -u +%Y-%m-%d)）"
+          git push
